@@ -299,6 +299,21 @@ t('yandan alıp 5 çift yapabiliyorsam "yerden al" der (sıra listesi ters olsa 
   assert.strictEqual(a.take.take, true, a.take.why);
   assert.ok(a.take.why.includes('5 çift'));
 });
+t('yerdeki taş: sadece benden önceki oyuncunun attığı taşa bakılır', () => {
+  const hand = 'K5 K5 M9 M9 S13 S13 Y2 K10 K11 K12 S3 M7 Y10 S6 M1 Y8 K3 S11 M4 Y12 K7';
+  const tile = { id: 500, joker: false, color: 2, num: 13 };
+  // karşıdaki (koltuk 2) attı, sıra sonraki oyuncuda → söylenmez
+  const opp = E.advise(state(hand, { currentPlayer: 3, phase: 'TAKE', piles: { 2: [tile] }, lastDiscard: { player: 2, tile } }));
+  assert.ok(!opp.take);
+  // önceki oyuncu (koltuk 3) attı → söylenir
+  const prev = E.advise(state(hand, { currentPlayer: 0, phase: 'TAKE', piles: { 3: [tile] }, lastDiscard: { player: 3, tile } }));
+  assert.ok(prev.take && prev.take.tile.id === 500);
+  // sıra listesi ters ama gözlenen önceki oyuncu biliniyor (myPrev=1)
+  const learned = E.advise(state(hand, { currentPlayer: 2, phase: 'DISCARD', myPrev: 1, piles: { 1: [tile] }, lastDiscard: { player: 1, tile } }));
+  assert.ok(learned.take && learned.take.tile.id === 500);
+  const notPrev = E.advise(state(hand, { currentPlayer: 1, phase: 'TAKE', myPrev: 1, piles: { 3: [tile] }, lastDiscard: { player: 3, tile } }));
+  assert.ok(!notPrev.take);
+});
 t('bitiş: açtıysam ve tek boş taş kaldıysa "bitebilirsin" der, onu attırır', () => {
   const r = E.advise(state('K1 K2 K3 M4 M5 M6 S7 S8 S9 Y10 Y11 Y12 K10 M10 S10 Y1 Y2 Y3 M11 M12 M13 K7', { openStates: { 0: 'normal' } }));
   assert.ok(r.finish && r.finish.canFinishNow, JSON.stringify(r.finish));

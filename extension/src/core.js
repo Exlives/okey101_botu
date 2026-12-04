@@ -127,6 +127,7 @@
       mySeat: null,
       playerCount: 4,
       turnOrder: null,
+      myPrev: null,   // benden hemen önce oynayan koltuk (sıra değişiminden öğrenilir)
       round: null,
       inRound: false,
       currentPlayer: null,
@@ -259,6 +260,10 @@
         return true;
       case 'setCurrentPlayer':
         if (arg) {
+          // Sıra bana geçtiyse az önce oynayan, benden önceki oyuncudur
+          if (st.mySeat != null && arg.player === st.mySeat && st.currentPlayer != null && st.currentPlayer !== st.mySeat) {
+            st.myPrev = st.currentPlayer;
+          }
           st.currentPlayer = arg.player;
           // El ortasında bağlandıysak sırayı oyuncu değişimlerinden çıkar
           if (!st.turnOrder && typeof arg.player === 'number') {

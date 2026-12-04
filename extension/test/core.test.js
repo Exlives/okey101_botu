@@ -166,6 +166,15 @@ t('yerden alınacak taş: en son atılan taş izlenir (sıra listesi yanlış ol
   assert.strictEqual(s5.piles[0].length, 0, 'alınan taş yığından düşmeli');
   assert.ok((s5.takenBy[1] || []).some(t => t.id === 77), 'alan oyuncuya yazılmalı');
 });
+t('benden önceki oyuncu sıra değişiminden öğrenilir', () => {
+  const s6 = core.createState();
+  s6.mySeat = 1;
+  core.applyCommand(s6, 'setCurrentPlayer', { player: 3 });
+  core.applyCommand(s6, 'setCurrentPlayer', { player: 2 });
+  assert.strictEqual(s6.myPrev, null);
+  core.applyCommand(s6, 'setCurrentPlayer', { player: 1 });
+  assert.strictEqual(s6.myPrev, 2);
+});
 console.log(`\n${ok} test geçti.`);
 
 // Panel önizlemesi için örnek durum: DUMP=dosya.json node core.test.js

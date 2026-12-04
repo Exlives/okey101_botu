@@ -647,14 +647,25 @@
 
     // Yerden alma önerisi (sıra bende ve TAKE aşamasındaysam)
     const order = st.turnOrder;
-    if (order && st.mySeat != null) {
+    let prev = st.myPrev != null ? st.myPrev : null;
+    if (prev == null && order && st.mySeat != null) {
       const i = order.indexOf(st.mySeat);
-      const prev = order[(i - 1 + order.length) % order.length];
-      const pile = (st.piles && st.piles[prev]) || [];
-      // Önce en son atılan taşa bak (oyun sırası listesi ters yönde olsa bile doğru taş);
-      // yoksa sıra listesine göre önceki oyuncunun yığınının üstü.
+      if (i >= 0) prev = order[(i - 1 + order.length) % order.length];
+    }
+    if (st.mySeat != null) {
+      // Sadece benden hemen önceki oyuncunun attığı taş alınabilir; karşıdakinin ya da
+      // sonrakinin attığı taşa bakılmaz.
+      //  - Sıra bende ve çekme aşamasındaysam en son atılan taş zaten önceki oyuncunun taşıdır.
+      //  - Değilsem en son atılan taş önceki oyuncudan geldiyse ona bakılır.
       const ld = st.lastDiscard;
-      const top = ld && ld.tile && ld.player !== st.mySeat ? ld.tile : pile[pile.length - 1];
+      const ldOk = ld && ld.tile && ld.player !== st.mySeat;
+      const myTake = res.isMyTurn && st.phase === 'TAKE';
+      let top = null;
+      if (ldOk && (myTake || ld.player === prev)) top = ld.tile;
+      else if (myTake && prev != null) {
+        const pile = (st.piles && st.piles[prev]) || [];
+        top = pile[pile.length - 1] || null;
+      }
       if (top) {
         const k = keyOf(top, okey);
         const counts = base.counts.slice();
