@@ -52,6 +52,7 @@ Doğrulama: oyun, elde 13–13–(tür 01) perine 39 puan verdi (ekran görünt�
 | `setPlayerOpenState` | `{player, openState: not-opened ...}` |
 | `setActionHints` | JSON metin, `{"forRackTiles":{}}` |
 | `roundBegin` / `roundEnd` | el başı / sonu |
+| `setPlayerData` | `{player, data: altinstar.RoomPlayerData}` — koltuktaki oyuncunun bilgisi (ad) |
 
 ## Tipli nesnelerin gövdeleri (oyunun kendi okuyucusundan)
 
@@ -65,6 +66,7 @@ Gövde içi okuma ilkelleri: `readInt` = i32, `readShort` = i16, `readString` = 
 | `altinstar.NormalTile` | `readByte renk`, `readByte sayı` |
 | `altinstar.JokerTile` | boş — **gerçek okey** (getValue = "joker") |
 | `altinstar.OkeyActionHints` | `u32 uzunluk + JSON`: `{forRackTiles: {taşId: [["AddToTableSet", {target, position: "Head"/"Tail"}], ["ReplaceJoker", {targetSet, joker}]]}}` — elimdeki hangi taşın masadaki hangi pere işlenebileceği (sunucunun kendi hesabı; işlek taş tespiti için kullanılıyor) |
+| `altinstar.RoomPlayerData` | `readLong id`, `readInt points`, `readString name`, `readString activeAvatar`, `readString membership`, `readString accessLevel`, `readBoolean chatEnabled`, `readInt level`, `readBoolean isFriend`, `readBoolean inJackpot`, `readString status`, `readBoolean needsToReady` |
 | `altinstar.TableSetDesc` | `readInt id`, `readString state`, `readList tiles`, `readList originalValue`, `readInt creator` (açan koltuk) |
 
 Tam tür tablosu: 0 null, 1 long, 2 float, 3 double, 4 bytes, 5 int, 6 list, 7 map, 8 byte, 9 string, 10 bool, 11 uuid, 12 object, 13 date.

@@ -401,6 +401,11 @@
 
   // Koltuğun bana göre konumu
   function seatLabel(st, seat) {
+    const pos = seatPos(st, seat);
+    const name = seat !== st.mySeat && st.names && st.names[seat];
+    return name ? pos + ' (' + name + ')' : pos;
+  }
+  function seatPos(st, seat) {
     if (seat === st.mySeat) return 'Sen';
     if (st.myPrev != null && seat === st.myPrev) return 'Senden önceki';
     const o = st.turnOrder;

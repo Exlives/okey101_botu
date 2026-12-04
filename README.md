@@ -67,4 +67,4 @@ node extension/test/engine.test.js
 - Masadaki serilerde okeyin hangi sayının yerine geçtiği, taşların sırasından çıkarılıyor. Canlıda doğrulanacak.
 - Seriler 1-2-3 gibi başlayabilir; 12-13-1 seri sayılmıyor.
 - Rakip okuma sadece senden sonraki oyuncuya bakıyor ve sezgisel çalışıyor. Rakibin elini tahmin etmiyor.
-- Oyuncu isimleri yok, oyuncular sana göre konumlarıyla (senden önceki / karşındaki / senden sonraki) gösteriliyor.
+- Oyuncu adları masaya oturulurken gelen mesajdan okunuyor. Uzantı sen masaya oturduktan sonra bağlandıysa adlar görünmez, oyuncular sadece konumlarıyla (senden önceki / karşındaki / senden sonraki) yazılır; oyun sayfasını yenileyince düzelir.

@@ -89,6 +89,13 @@
         if (joker || !t) return { id, joker: true, color: null, num: null };
         return { id, joker: false, color: t.color, num: t.num };
       }
+      case 'altinstar.RoomPlayerData': {
+        // readLong id, readInt points, readString name, readString activeAvatar, ...
+        const id = r.long();
+        const points = r.int();
+        const name = r.str() || '';
+        return { $type: 'RoomPlayerData', id, points, name };
+      }
       case 'altinstar.TableSetDesc': {
         // readInt id, readString state, readList tiles, readList originalValue, readInt creator
         const id = r.int();
@@ -128,6 +135,7 @@
       playerCount: 4,
       turnOrder: null,
       myPrev: null,   // benden hemen önce oynayan koltuk (sıra değişiminden öğrenilir)
+      names: {},      // koltuk -> oyuncu adı (setPlayerData)
       round: null,
       inRound: false,
       currentPlayer: null,
@@ -391,6 +399,15 @@
       case 'setOpenAmount':
         st.openAmount = arg;
         return true;
+      case 'setPlayerData': {
+        // { player: koltuk, data: RoomPlayerData } — koltuk boşalınca data null gelebilir
+        if (!arg || typeof arg.player !== 'number') return false;
+        const names = st.names || (st.names = {});
+        const name = arg.data && typeof arg.data.name === 'string' ? arg.data.name.trim() : '';
+        if (names[arg.player] === (name || undefined)) return false;
+        if (name) names[arg.player] = name; else delete names[arg.player];
+        return true;
+      }
       case 'setPlayerOpenState':
         if (arg) st.openStates[arg.player] = arg.openState;
         return true;

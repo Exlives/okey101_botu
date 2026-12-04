@@ -181,6 +181,24 @@ t('masaya koyulan taşlar oyunculara yazılır', () => {
   core.applyCommand(s7, 'roundBegin', null);
   assert.deepStrictEqual(s7.laid, {});
 });
+t('oyuncu adları setPlayerData mesajından okunur', () => {
+  const s8 = core.createState();
+  // RoomPlayerData gövdesi: long id, int puan, string ad, string avatar ...
+  const name = Buffer.from('Tuba Su');
+  const body = [0, 0, 0, 0, 0, 0, 0, 42, 0, 0, 3, 232, 0, 0, 0, name.length, ...name, 0, 0, 0, 2, 0x50, 0x42];
+  const type = Buffer.from('altinstar.RoomPlayerData');
+  const obj = [0x87, 0x0c, 0, type.length, ...type, 0, 0, 0, body.length, ...body];
+  const argMap = [0x87, 0x07, 0, 2, ...enc('player'), ...enc(2), ...enc('data'), ...obj];
+  const msg = Uint8Array.from([0x87, 0x06, 0x00, 0x03, 0x87, 0x08, 0x03, ...enc(null),
+    0x87, 0x06, 0, 2, ...enc('setPlayerData'), ...argMap]);
+  assert.strictEqual(core.feed(s8, msg), true);
+  assert.deepStrictEqual(s8.names, { 2: 'Tuba Su' });
+  // yeni el adları silmez; koltuk boşalınca silinir
+  core.applyCommand(s8, 'roundBegin', null);
+  assert.strictEqual(s8.names[2], 'Tuba Su');
+  core.applyCommand(s8, 'setPlayerData', { player: 2, data: null });
+  assert.deepStrictEqual(s8.names, {});
+});
 t('benden önceki oyuncu sıra değişiminden öğrenilir', () => {
   const s6 = core.createState();
   s6.mySeat = 1;
