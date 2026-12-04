@@ -592,7 +592,8 @@
     const pairExp = pi0.pairs + singleOdds.slice(0, needPairs).reduce((x, y) => x + y, 0);
     res.seriProgress = Math.min(1, cur.seriScore / target);
     res.pairProgress = Math.min(1, pairExp / pairTarget);
-    res.preferPairs = opened ? mode === 'cift' : (pi0.pairs >= pairTarget || res.pairProgress > res.seriProgress);
+    // Seriyle açabiliyorsam çiftler öne alınmaz (5 çift olsa bile seri dizilir)
+    res.preferPairs = opened ? mode === 'cift' : bm0.pts >= target ? false : (pi0.pairs >= pairTarget || res.pairProgress > res.seriProgress);
 
     // Kalan taşlar: her taştan oyunda (benim görmediğim yerlerde) kaç tane var ve
     // önümüzdeki çekişlerde en az birinin bana gelme ihtimali

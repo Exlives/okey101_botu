@@ -299,6 +299,13 @@ t('yandan alıp 5 çift yapabiliyorsam "yerden al" der (sıra listesi ters olsa 
   assert.strictEqual(a.take.take, true, a.take.why);
   assert.ok(a.take.why.includes('5 çift'));
 });
+t('ıstaka düzeni: seriyle açabiliyorsam 5 çift olsa bile seriler önce', () => {
+  const st = state('K10 K11 K12 K13 M11 M12 M13 S11 S12 S13 K1 K1 M2 M2 S3 S3 Y4 Y4 Y5 Y5 Y7', { currentPlayer: 1, phase: 'TAKE' });
+  const a = E.advise(st);
+  assert.ok(a.current.pts >= 101 && a.current.pairs >= 5, JSON.stringify(a.current.pts) + ' ' + a.current.pairs);
+  assert.ok(!a.preferPairs);
+  assert.strictEqual(E.rackLayout(st, a).kinds[0], 'seri');
+});
 t('yerdeki taş: sadece benden önceki oyuncunun attığı taşa bakılır', () => {
   const hand = 'K5 K5 M9 M9 S13 S13 Y2 K10 K11 K12 S3 M7 Y10 S6 M1 Y8 K3 S11 M4 Y12 K7';
   const tile = { id: 500, joker: false, color: 2, num: 13 };
