@@ -357,6 +357,23 @@ t('yarım per: başka yarım pere verilen taşın diğer eşi de "işe yaramıyo
   assert.ok(!(r.discards[0].tile.color === 1 && r.discards[0].tile.num === 6), 'kırmızı 6 önerilmemeli: ' + r.reason);
   assert.ok(r.discards[0].useless, 'gerçekten boştaki taş önerilmeli: ' + JSON.stringify(r.discards[0].tile));
 });
+t('ıstaka düzeni: çiftlerden sonra kalan taşlardaki yarım perler de yan yana gelir', () => {
+  // Ekrandaki el: 4 çift + 11'li grup; kırmızı 6-7 ve mavi 5-6 yarım per olarak dizilmeli
+  const st = state('S6 S6 S12 S12 K5 K5 M7 M7 S11 K11 Y11 K13 M13 S5 K2 K6 K7 K10 M5 M6 Y8', {
+    indicator: { id: 999, joker: false, color: 0, num: 10 }, okey: { color: 0, num: 11 }, currentPlayer: 1, phase: 'TAKE'
+  });
+  const a = Object.assign({}, E.advise(st), { preferPairs: true }); // oyundaki gibi çiftler önce
+  const lay = E.rackLayout(st, a);
+  const id = (c, n) => st.hand.filter(t => t.color === c && t.num === n).map(t => t.id);
+  const groupOf = x => lay.groups.findIndex(g => g.includes(x));
+  const g6 = groupOf(id(1, 6)[0]);
+  assert.ok(g6 >= 0 && lay.kinds[g6] === 'yarim' && lay.groups[g6].includes(id(1, 7)[0]), 'kırmızı 6-7 yan yana olmalı: ' + JSON.stringify(lay));
+  const gm6 = groupOf(id(2, 6)[0]);
+  assert.ok(gm6 >= 0 && lay.kinds[gm6] === 'yarim', 'mavi 6 yarım perde olmalı');
+  assert.ok(!lay.rest.includes(id(1, 6)[0]) && !lay.rest.includes(id(2, 6)[0]));
+  // hiçbir taş kaybolmamalı
+  assert.strictEqual(lay.groups.flat().length + lay.rest.length, st.hand.length);
+});
 t('yerdeki taş: sadece benden önceki oyuncunun attığı taşa bakılır', () => {
   const hand = 'K5 K5 M9 M9 S13 S13 Y2 K10 K11 K12 S3 M7 Y10 S6 M1 Y8 K3 S11 M4 Y12 K7';
   const tile = { id: 500, joker: false, color: 2, num: 13 };

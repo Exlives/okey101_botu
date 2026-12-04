@@ -872,11 +872,16 @@
     }
     else { seri(); cift(); }
     // Yarım perler (bir taşı eksik): yan yana dursunlar
-    for (const p of a.mode === 'cift' ? [] : a.current.partials || []) {
-      const ts = p.keys.map(k => (pool.get(k) || [])[0]);
-      if (ts.some(x => !x) || (p.keys[0] === p.keys[1] && pool.get(p.keys[0]).length < 2)) continue;
-      const ids = p.keys.map(k => take(k).id);
-      groups.push(ids); kinds.push('yarim');
+    // Perler ve çiftler alındıktan sonra KALAN taşlardan yeniden aranır: elin genel
+    // hesabındaki yarım perlerin taşı bir çifte gitmiş olabilir (ör. kırmızı 7 çiftte değil,
+    // mavi 7 çiftte → kırmızı 6-7 yine yarım per). Tamamlanma ihtimali olmayanlar boş sayılır.
+    if (a.mode !== 'cift' && a.live) {
+      const pt = partials(poolCounts(), a.live, a.unseen || 1, a.draws || 1);
+      for (const p of pt.list) {
+        if (!(p.p > 0)) continue;
+        if (p.keys.some(k => !(pool.get(k) || []).length) || (p.keys[0] === p.keys[1] && pool.get(p.keys[0]).length < 2)) continue;
+        groups.push(p.keys.map(k => take(k).id)); kinds.push('yarim');
+      }
     }
     // Kullanılmayan okeyler en başa, tek başına grup
     jokers.unshift(...kept);
