@@ -129,6 +129,9 @@ main { padding: 10px; display: grid; gap: 10px; }
 .lvl.yüksek { color: var(--c1); }
 .warn { outline: 2px solid var(--c1); }
 .risk.last { outline: 2px solid var(--warn); }
+.risk.finish { outline: 2px solid var(--accent); }
+.risk.finish.now { background: var(--accent); color: #fff; }
+.risk.finish .tiles { display: inline-flex; }
 .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
 .dot.düşük { background: var(--accent); }
 .dot.orta { background: var(--warn); }

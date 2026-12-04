@@ -244,6 +244,73 @@
   }
   const fitsTable = (key, tableSets) => !!fitsTableInfo(key, tableSets);
 
+  // ---------- Bitiş: elimde nereye de gitmeyen kaç taş kaldı ----------
+  // Perlere (seri) ya da çiftlere (çift açtıysam) girmeyen taşlardan masadaki perlere
+  // işlenebilenleri düşer. İşlenen taş masadaki peri uzatır (bir sonraki taş da işlenebilir).
+  // Bitmek: hepsini açıp son taşı atmak → elde 22 taşken "kalan" 1 ise şimdi bitebilirim.
+  function finishInfo(counts, wild, tableSets, mode, hintKeys) {
+    let L, W, haveMelds;
+    if (mode === 'cift') {
+      L = pairInfo(counts, 0).singles.slice();
+      W = wild;
+      haveMelds = true;
+    } else {
+      const bm = bestMelds(counts, wild);
+      L = [];
+      for (let k = 0; k < 52; k++) for (let i = 0; i < bm.left[k]; i++) L.push(k);
+      W = bm.wildLeft;
+      haveMelds = bm.melds.length > 0;
+    }
+    const S = (tableSets || []).filter(x => x && Array.isArray(x.tiles) && x.tiles.length >= 3)
+      .map(x => ({ tiles: x.tiles.slice(), values: (x.values || x.tiles).slice() }));
+    const hk = new Map(hintKeys || []);
+    let changed = true;
+    while (changed && L.length) {
+      changed = false;
+      for (let i = 0; i < L.length; i++) {
+        const k = L[i];
+        let f = S.length ? fitsTableInfo(k, S) : null;
+        if (!f && hk.get(k) > 0) { hk.set(k, hk.get(k) - 1); f = { how: 'ipucu' }; }
+        if (!f) continue;
+        if (f.set) {
+          const t = { joker: false, color: C(k), num: N(k) };
+          const st = f.set;
+          if (f.how === 'serinin başına') { st.tiles.unshift(t); st.values.unshift(t); }
+          else if (f.how === 'okeyin yerine') {
+            let j = st.values.findIndex(v => v.joker && v.num === N(k));
+            if (j < 0) j = st.tiles.findIndex(v => v.joker);
+            if (j >= 0) { st.tiles[j] = t; st.values[j] = t; }
+          } else { st.tiles.push(t); st.values.push(t); }
+        }
+        L.splice(i, 1); i--; changed = true;
+      }
+    }
+    if (mode === 'cift') {
+      const use = Math.min(W, L.length);
+      L.splice(0, use);
+      W = (W - use) % 2;
+    } else if (W > 0 && (haveMelds || S.length)) W = 0; // okey bir pere eklenebilir
+    return { remaining: L.length + W, left: L };
+  }
+
+  // Bir taş çekince bitebilir miyim: çekilen taşla "kalan" en fazla 1 olmalı (onu atıp biterim).
+  function finishDrawOdds(counts, wild, ctx) {
+    const r0 = finishInfo(counts, wild, ctx.tableSets, ctx.mode, ctx.hintKeys).remaining;
+    if (r0 <= 0) return { p: 1, keys: [] };
+    if (r0 > 3) return { p: 0, keys: [] };
+    let good = 0;
+    const keys = [];
+    for (let k = 0; k < 52; k++) {
+      if (!ctx.live[k]) continue;
+      counts[k]++;
+      const r = finishInfo(counts, wild, ctx.tableSets, ctx.mode, ctx.hintKeys).remaining;
+      counts[k]--;
+      if (r <= 1) { good += ctx.live[k]; keys.push(k); }
+    }
+    if (ctx.liveJokers && finishInfo(counts, wild + 1, ctx.tableSets, ctx.mode, ctx.hintKeys).remaining <= 1) good += ctx.liveJokers;
+    return { p: Math.min(1, good / Math.max(1, ctx.unseen)), keys };
+  }
+
   // ---------- Rakip okuma: attığım taş SONRAKİ oyuncunun işine yarar mı ----------
   // Sinyaller: taşın genel kullanışlılığı (komşuları oyunda kalmış mı), sonraki oyuncunun
   // attıkları, benim attığım ama almadıkları, yerden aldıkları ve açıp açmadığı.
@@ -411,6 +478,11 @@
       }
       return null;
     };
+    const hintKeys = new Map();
+    for (const t of hand) {
+      const h = hints[t.id];
+      if (h && h.length && !t.joker) { const k = keyOf(t); hintKeys.set(k, (hintKeys.get(k) || 0) + 1); }
+    }
 
     // Atılacak taş: elde 22 taş varken (ya da sırası değilken bile 21'den önizleme)
     const candidates = [];
@@ -453,7 +525,9 @@
     const canOpenNow = !opened && ((mode !== 'cift' && bm0.pts >= target) || (mode !== 'seri' && pi0.pairs >= pairTarget));
     const left = stackAfterMyDraw(st, players);
     res.stackAfterMe = left;
-    res.lastTurn = !opened && !canOpenNow && left != null && left <= players - 1;
+    // Sadece sıra bende ve taşımı çektikten sonra: çektiğim taş da hesaba girsin.
+    const drawn = res.isMyTurn && st.phase !== 'TAKE';
+    res.lastTurn = drawn && !opened && !canOpenNow && left != null && left <= players - 1;
     res.lastMode = res.lastTurn ? (left === players - 1 ? 'feed' : 'safe') : null;
     if (res.lastTurn) {
       const sign = res.lastMode === 'feed' ? 1 : -1;
@@ -461,7 +535,44 @@
         c.score = sign * c.opp.risk * 100 + 0.01 * N(c.key) - (c.danger ? 1000 : 0);
       }
     }
+    // Bitiş (açtıktan sonra): elimde nereye de gitmeyen kaç taş var, bir çekişte bitebilir miyim.
+    // Atılacak taşı seçerken sonraki çekişte bitme ihtimalini en çok artıranı öne al.
+    const holding = res.isMyTurn && st.phase !== 'TAKE'; // elde fazladan taş var, birini atacağım
+    if (opened) {
+      const fctx = { tableSets, mode, hintKeys, live, unseen, liveJokers };
+      const fin0 = finishInfo(base.counts, base.wild, tableSets, mode, hintKeys);
+      res.finish = {
+        remaining: fin0.remaining,
+        need: Math.max(0, fin0.remaining - (holding ? 1 : 0)),
+        canFinishNow: holding && fin0.remaining <= 1,
+        okeyLast: holding && fin0.remaining === 1 && fin0.left.length === 0,
+        pNext: 0
+      };
+      if (res.finish.okeyLast) { const j = hand.find(t => t.joker); res.finish.lastTileId = j ? j.id : null; }
+      if (!holding) {
+        const fo = finishDrawOdds(base.counts.slice(), base.wild, fctx);
+        res.finish.pNext = fo.p;
+        res.finish.keys = fo.keys;
+        res.finish.minDraws = fo.p > 0 ? 1 : 2;
+      } else if (res.finish.canFinishNow) {
+        res.finish.minDraws = 0;
+        // Son taş olarak elde boşta kalanı at (hepsi yerleşiyorsa en yüksek puanlıyı)
+        const lastKey = fin0.left[0];
+        for (const c of candidates) if (!c.danger && (lastKey == null || c.key === lastKey)) c.score += 500 + (lastKey == null ? N(c.key) : 0);
+      } else if (fin0.remaining <= 4) {
+        for (const c of candidates) {
+          if (c.danger) continue;
+          const cc = base.counts.slice();
+          cc[c.key]--;
+          const fo = finishDrawOdds(cc, base.wild, fctx);
+          c.finishP = fo.p;
+          c.score += fo.p * 200;
+        }
+      }
+    }
+    // (elde fazladan taş varken en az çekiş sayısı sıralamadan sonra belli olur)
     candidates.sort((a, b) => b.score - a.score);
+    if (res.finish && res.finish.minDraws == null) res.finish.minDraws = candidates[0] && candidates[0].finishP > 0 ? 1 : 2;
     res.discards = candidates.slice(0, 4);
     res.uselessTiles = candidates.filter(c => c.useless && !c.danger).map(c => c.tile);
 
@@ -507,7 +618,11 @@
       res.risk = best.opp;
       res.dangerTiles = candidates.filter(c => c.danger).map(c => ({ tile: c.tile, how: c.fit }));
       res.dangerCount = res.dangerTiles.length;
-      if (res.lastTurn && !best.danger) res.reason = 'Son el: ortada ' + left + ' taş kalıyor, sıra sana bir daha gelmeyecek ve açamıyorsun. ' +
+      if (res.finish && res.finish.canFinishNow && !best.danger) res.reason = res.finish.okeyLast
+        ? 'Bitebilirsin! Perlerini aç, son taş olarak okeyi at (okeyle bitmek rakiplere iki kat ceza yazar).'
+        : 'Bitebilirsin! Perlerini aç, masaya işleyebileceklerini işle, son taş olarak bunu at.';
+      else if (res.finish && best.finishP > 0 && !best.danger) res.reason = 'Bunu atarsan sonraki çekişte bitme ihtimalin %' + Math.round(best.finishP * 100) + '.';
+      else if (res.lastTurn && !best.danger) res.reason = 'Son el: ortada ' + left + ' taş kalıyor, sıra sana bir daha gelmeyecek ve açamıyorsun. ' +
         (res.lastMode === 'feed' ? 'Sonraki oyuncunun işine yarayabilecek taşı at' : 'Sonraki oyuncunun işine yaramayacak taşı at') +
         (best.opp.reasons.length ? ' (' + best.opp.reasons.join('; ') + ')' : '') + '.';
       else if (best.inMeld && !best.danger) res.reason = 'Bütün taşların perde; bunu atmak en az zarar veriyor (' +
@@ -552,6 +667,9 @@
         if (!opened && mode !== 'cift' && bm.pts >= target && usesTop) { take = true; why = 'Bu taşla ' + bm.pts + ' puan → açabilirsin.'; }
         else if (!opened && mode !== 'seri' && pi.pairs >= pairTarget && pi.pairs > pi0.pairs) { take = true; why = 'Bu taşla ' + pi.pairs + ' çift → çiftle açabilirsin.'; }
         // Çift açtıysam sadece çift yapan taş işime yarar; seri taşı almanın anlamı yok
+        else if (opened && finishInfo(counts, w, tableSets, mode, hintKeys).remaining <= 1) {
+          take = true; why = 'Bu taşla bitebilirsin!';
+        }
         else if (opened && mode === 'cift' && pi.pairs > pi0.pairs) {
           take = true;
           why = k === -1 ? 'Okey: bir tek taşının eşi olur, yeni çift.' : 'Elindeki tek ' + ['siyah', 'kırmızı', 'mavi', 'sarı'][C(k)] + ' ' + N(k) + ' ile çift olur.';

@@ -269,6 +269,18 @@ t('son el: ortada 2 ya da 1 taş kalınca sonraki oyuncunun işine YARAMAYACAK t
   }
   assert.strictEqual(E.advise(state(hand, { stackSize: 3, takenBy })).lastMode, 'feed');
 });
+t('son el: sıra bende değilken ya da taşı çekmeden önce söylenmez', () => {
+  const hand = 'K1 K2 K3 M7 M8 Y4 S2 S4 K10 K11 K12 M1 M12 Y9 Y10 S9 S13 K5 Y2 M3 S7';
+  // sıra karşıdakinde, bana gelince ortada 2 kalacak
+  const pre = E.advise(state(hand, { stackSize: 5, currentPlayer: 2, phase: 'TAKE' }));
+  assert.ok(!pre.lastTurn && pre.lastMode == null);
+  // sıra bende ama henüz çekmedim
+  const take = E.advise(state(hand, { stackSize: 3, phase: 'TAKE' }));
+  assert.ok(!take.lastTurn);
+  // çektim → şimdi söyler
+  const drawn = E.advise(state(hand + ' J', { stackSize: 2 }));
+  assert.ok(drawn.lastTurn && drawn.lastMode === 'safe');
+});
 t('ıstaka düzeni: çiftle açma ihtimali seriden yüksekse çiftler önce', () => {
   // 3 çift, seri sadece 33 puan → çift yolu daha yakın
   const st = state('K5 K5 M9 M9 S13 S13 Y2 K10 K11 K12 S3 M7 Y10 S6 M1 Y8 K3 S11 M4 Y12 K7', { currentPlayer: 1, phase: 'TAKE' });
@@ -286,6 +298,41 @@ t('yandan alıp 5 çift yapabiliyorsam "yerden al" der (sıra listesi ters olsa 
   assert.strictEqual(a.take.tile.id, 999);
   assert.strictEqual(a.take.take, true, a.take.why);
   assert.ok(a.take.why.includes('5 çift'));
+});
+t('bitiş: açtıysam ve tek boş taş kaldıysa "bitebilirsin" der, onu attırır', () => {
+  const r = E.advise(state('K1 K2 K3 M4 M5 M6 S7 S8 S9 Y10 Y11 Y12 K10 M10 S10 Y1 Y2 Y3 M11 M12 M13 K7', { openStates: { 0: 'normal' } }));
+  assert.ok(r.finish && r.finish.canFinishNow, JSON.stringify(r.finish));
+  assert.strictEqual(r.finish.need, 0);
+  const t = r.discards[0].tile;
+  assert.ok(t.color === 1 && t.num === 7, 'K7 atılmalı: ' + JSON.stringify(t));
+  assert.ok(r.reason.startsWith('Bitebilirsin'));
+});
+t('bitiş: masaya işlenen taş boşta sayılmaz', () => {
+  const sets = [{ tiles: [{ id: 801, joker: false, color: 0, num: 4 }, { id: 802, joker: false, color: 0, num: 5 }, { id: 803, joker: false, color: 0, num: 6 }] }];
+  // S7 masadaki S4-5-6'ya işlenir, S8 de uzayan pere işlenir → boşta sadece K7
+  const r = E.advise(state('K1 K2 K3 M4 M5 M6 Y10 Y11 Y12 K10 M10 S10 Y1 Y2 Y3 M11 M12 M13 S7 S8 K7 Y8', { openStates: { 0: 'normal' }, tableSets: sets, tableTiles: sets[0].tiles }));
+  assert.strictEqual(r.finish.remaining, 2, JSON.stringify(r.finish)); // K7 ve Y8
+  assert.strictEqual(r.finish.need, 1);
+});
+t('bitiş: sonraki çekişte bitme ihtimalini artıran taşı attırır', () => {
+  // boşta K5 K6 S1 M13: S1'i (ya da M13'ü) atarsam K4 ya da K7 gelince K4-5-6 / K5-6-7 olur, kalanı atıp biterim
+  const r = E.advise(state('K1 K2 K3 M4 M5 M6 S7 S8 S9 Y10 Y11 Y12 K10 M10 S10 Y1 Y2 Y3 K5 K6 S1 M13', { openStates: { 0: 'normal' } }));
+  const top = r.discards[0];
+  assert.ok(top.finishP > 0, JSON.stringify(top.tile) + ' p=' + top.finishP);
+  assert.ok(!(top.tile.color === 1 && (top.tile.num === 5 || top.tile.num === 6)));
+});
+t('bitiş: yerdeki taşla bitebiliyorsam "yerden al" der', () => {
+  const r = E.advise(state('K1 K2 K3 M4 M5 M6 S7 S8 S9 Y10 Y11 Y12 K10 M10 S10 Y1 Y2 Y3 M11 M12 K5', {
+    mySeat: 1, currentPlayer: 1, phase: 'TAKE', openStates: { 1: 'normal' },
+    piles: { 0: [{ id: 990, joker: false, color: 2, num: 13 }] } }));
+  assert.strictEqual(r.take.take, true, r.take.why);
+  assert.ok(r.take.why.includes('bitebilirsin'));
+  assert.ok(r.finish.pNext > 0);
+});
+t('bitiş: hesap hızlı (açmış, bitişe yakın el < 400 ms)', () => {
+  const t0 = Date.now();
+  E.advise(state('K1 K2 K3 M4 M5 M6 S7 S8 S9 Y10 Y11 Y12 K10 M10 S10 Y1 Y2 M11 M12 K5 K6 S1', { openStates: { 0: 'normal' } }));
+  assert.ok(Date.now() - t0 < 400, (Date.now() - t0) + ' ms');
 });
 t('hız: 22 taş < 300 ms', () => {
   const t0 = Date.now();

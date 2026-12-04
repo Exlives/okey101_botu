@@ -27,6 +27,8 @@
       title = (myTurn ? 'At: ' : 'En zayıf taşın: ') + tileName(best.tile);
       why = (myTurn ? '' : 'Sıra sende değil, önizleme. ') + (a.reason || '');
       tile = best.tile;
+      if (myTurn && a.finish && a.finish.okeyLast) { title = 'Bit: okeyi at'; tile = { joker: true }; }
+      else if (myTurn && a.finish && a.finish.canFinishNow) title = 'Bit: ' + tileName(best.tile) + ' at';
     } else {
       title = 'Öneri yok';
       why = '';
@@ -34,6 +36,32 @@
     $('adviceTile').replaceChildren(...(tile ? [tileEl(tile, okey)] : []));
     $('adviceTitle').textContent = title;
     $('adviceWhy').textContent = why;
+
+    // Bitiş kutusu (açtıktan sonra)
+    const fb = $('finishBox');
+    const f = a.finish;
+    if (f && (f.canFinishNow || f.pNext > 0 || (best && best.finishP > 0))) {
+      fb.hidden = false;
+      fb.className = 'risk finish' + (f.canFinishNow ? ' now' : '');
+      const b = document.createElement('b');
+      const t = document.createElement('span');
+      if (f.canFinishNow) {
+        b.textContent = 'Bitebilirsin!';
+        t.textContent = f.okeyLast ? 'Perlerini aç, son taş olarak okeyi at.' : 'Perlerini aç, işleyebileceklerini işle, son taşı at.';
+        fb.replaceChildren(b, t);
+      } else if (f.pNext > 0) {
+        b.textContent = 'Sonraki çekişte bitme ihtimali: %' + Math.round(f.pNext * 100);
+        const row = document.createElement('span');
+        row.className = 'tiles';
+        (f.keys || []).slice(0, 8).forEach(k => row.append(tileEl(fromKey(k), okey, { small: true })));
+        t.textContent = (f.keys || []).length ? 'Biri gelirse bitersin:' : '';
+        fb.replaceChildren(b, t, row);
+      } else {
+        b.textContent = 'Bitişe yakın:';
+        t.textContent = 'Önerilen taşı atarsan sonraki çekişte bitme ihtimalin %' + Math.round(best.finishP * 100) + '.';
+        fb.replaceChildren(b, t);
+      }
+    } else fb.hidden = true;
 
     // Son el: sıra bana bir daha gelmeyecek ve açamıyorum
     const lsb = $('lastBox');
@@ -117,7 +145,15 @@
 
     // Göstergeler
     let label, val, frac;
-    if (a.mode === 'cift') { label = 'Çift'; val = a.current.pairs + ' / ' + a.pairTarget; frac = a.current.pairs / a.pairTarget; }
+    if (a.opened && a.finish) {
+      // Açtıktan sonra asıl hedef bitmek: elde nereye de gitmeyen kaç taş kaldı
+      const hl = (st.hand ? st.hand.filter(Boolean).length : 21) || 21;
+      const md = a.finish.minDraws;
+      label = 'Bitmeye (boşta ' + a.finish.need + ' taş)';
+      val = md === 0 ? 'hazır' : md === 1 ? '1 doğru taş' : 'en az 2 taş';
+      frac = md === 0 ? 1 : md === 1 ? 0.75 : Math.max(0.05, 0.6 - a.finish.need / hl);
+    }
+    else if (a.mode === 'cift') { label = 'Çift'; val = a.current.pairs + ' / ' + a.pairTarget; frac = a.current.pairs / a.pairTarget; }
     else if (a.mode === 'karma') {
       label = 'Seri ve çift birlikte';
       val = a.current.pts + ' / ' + a.target + ' · ' + a.current.pairs + ' / ' + a.pairTarget + ' çift';
@@ -477,7 +513,8 @@
       if (t && !t.joker && t.id != null && dk.has(t.color * 13 + t.num)) marks.danger.push(t.id);
     }
     const best = a.discards && a.discards[0];
-    if (a.isMyTurn && a.phase !== 'TAKE' && best && !best.danger && best.tile.id != null) marks.discard = best.tile.id;
+    if (a.isMyTurn && a.phase !== 'TAKE' && a.finish && a.finish.okeyLast && a.finish.lastTileId != null) marks.discard = a.finish.lastTileId;
+    else if (a.isMyTurn && a.phase !== 'TAKE' && best && !best.danger && best.tile.id != null) marks.discard = best.tile.id;
     // Sıra bende ve çekme aşamasındaysam: yerden mi alayım ortadan mı çekeyim
     if (a.isMyTurn && a.phase === 'TAKE') marks.take = a.take && a.take.take ? 'discard' : 'bank';
     return marks;
@@ -525,8 +562,12 @@
   let prevHand = null, prevRound = null, autoTimer = null, pendingGone = null;
   function maybeAutoArrange(st) {
     const ids = new Set((st.hand || []).filter(Boolean).map(t => t.id));
-    let trigger = false;
-    if (prevHand && prevRound === st.round) {
+    let trigger = false, delay = 700;
+    // Yeni el dağıtıldı: el yeni tur numarasıyla ya da boşken bir anda dolduysa hemen diz
+    // (dağıtma animasyonu için biraz daha bekle).
+    if (prevHand && ids.size >= 21 && (prevRound !== st.round || prevHand.size < 14)) {
+      trigger = true; delay = 1500; pendingGone = null;
+    } else if (prevHand && prevRound === st.round) {
       const drew = st.currentPlayer === st.mySeat &&
         ids.size === prevHand.size + 1 && [...ids].some(id => !prevHand.has(id));
       const gone = [...prevHand].filter(id => !ids.has(id));
@@ -543,7 +584,7 @@
     prevRound = st.round;
     if (!trigger || !autoArrange) return;
     clearTimeout(autoTimer);
-    autoTimer = setTimeout(() => doArrange(true), 700);
+    autoTimer = setTimeout(() => doArrange(true), delay);
   }
   chrome.storage.local.get('autoArrange').then(({ autoArrange: v }) => {
     autoArrange = v !== false;
