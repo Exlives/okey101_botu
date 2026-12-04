@@ -314,7 +314,7 @@
       const c = ciftUnits / ctx.pairTarget, s = seriScore / ctx.target;
       score = 100 * (ctx.wc * c + ctx.ws * s) / (ctx.wc + ctx.ws);
     } else score = seriScore;
-    return { score, pts: bm.pts, melds: bm.melds, pairs: pi.pairs, potential: pt.value, partials: pt.list, leftSum };
+    return { score, pts: bm.pts, melds: bm.melds, pairs: pi.pairs, potential: pt.value, partials: pt.list, leftSum, seriScore, ciftUnits };
   }
 
   // Elin her taşının görevi: pere giriyor mu, çift mi, yarım pere mi
@@ -446,15 +446,19 @@
       });
     }
     // Son el: ben attıktan sonra ortada kalan taşlar diğer oyunculara yetiyor, sıra bana bir
-    // daha gelmeyecek ve şu an açamıyorum. Elimi korumanın anlamı kalmadı: sonraki oyuncunun
-    // işine yarayabilecek taşı at (okey ve işlek taş hariç).
+    // daha gelmeyecek ve şu an açamıyorum. Elimi korumanın anlamı kalmadı:
+    //  - ortada tam (oyuncu-1) taş kaldıysa (4 kişide 3): sonraki oyuncunun işine yarayabilecek taşı at
+    //  - daha az kaldıysa (2 ya da 1): sonraki oyuncunun işine YARAMAYACAK taşı at
+    // İkisinde de okey ve işlek taş atılmaz.
     const canOpenNow = !opened && ((mode !== 'cift' && bm0.pts >= target) || (mode !== 'seri' && pi0.pairs >= pairTarget));
     const left = stackAfterMyDraw(st, players);
     res.stackAfterMe = left;
     res.lastTurn = !opened && !canOpenNow && left != null && left <= players - 1;
+    res.lastMode = res.lastTurn ? (left === players - 1 ? 'feed' : 'safe') : null;
     if (res.lastTurn) {
+      const sign = res.lastMode === 'feed' ? 1 : -1;
       for (const c of candidates) {
-        c.score = c.opp.risk * 100 + 0.01 * N(c.key) - (c.danger ? 1000 : 0);
+        c.score = sign * c.opp.risk * 100 + 0.01 * N(c.key) - (c.danger ? 1000 : 0);
       }
     }
     candidates.sort((a, b) => b.score - a.score);
@@ -468,6 +472,16 @@
       pts: bm0.pts, pairs: pi0.pairs, melds: bm0.melds, partials: cur.partials,
       pairList, pairWild: pi0.pairs - pairList.length
     };
+    // Hangi yolla açma ihtimalim daha yüksek: perler + yarım perlerin beklenen puanı / 101 ile
+    // çiftler + tek taşların eşini bulma ihtimali / 5 karşılaştırılır.
+    // Çift tarafı: eksik çift sayısı kadar, eşini bulma ihtimali en yüksek tek taşlar sayılır
+    // (bütün tekleri toplamak ihtimali şişirir).
+    const singleOdds = pi0.singles.map(k => chance(live[k], unseen, draws)).sort((x, y) => y - x);
+    const needPairs = Math.max(0, pairTarget - pi0.pairs);
+    const pairExp = pi0.pairs + singleOdds.slice(0, needPairs).reduce((x, y) => x + y, 0);
+    res.seriProgress = Math.min(1, cur.seriScore / target);
+    res.pairProgress = Math.min(1, pairExp / pairTarget);
+    res.preferPairs = opened ? mode === 'cift' : (pi0.pairs >= pairTarget || res.pairProgress > res.seriProgress);
 
     // Kalan taşlar: her taştan oyunda (benim görmediğim yerlerde) kaç tane var ve
     // önümüzdeki çekişlerde en az birinin bana gelme ihtimali
@@ -494,7 +508,8 @@
       res.dangerTiles = candidates.filter(c => c.danger).map(c => ({ tile: c.tile, how: c.fit }));
       res.dangerCount = res.dangerTiles.length;
       if (res.lastTurn && !best.danger) res.reason = 'Son el: ortada ' + left + ' taş kalıyor, sıra sana bir daha gelmeyecek ve açamıyorsun. ' +
-        'Sonraki oyuncunun işine yarayabilecek taşı at' + (best.opp.reasons.length ? ' (' + best.opp.reasons.join('; ') + ')' : '') + '.';
+        (res.lastMode === 'feed' ? 'Sonraki oyuncunun işine yarayabilecek taşı at' : 'Sonraki oyuncunun işine yaramayacak taşı at') +
+        (best.opp.reasons.length ? ' (' + best.opp.reasons.join('; ') + ')' : '') + '.';
       else if (best.inMeld && !best.danger) res.reason = 'Bütün taşların perde; bunu atmak en az zarar veriyor (' +
         (best.breaksPair ? 'bir çift bozuluyor' : 'seri per ' + bm0.pts + ' → ' + best.ev.pts + ' puan') + ').';
       else if (opened && mode !== 'cift' && !best.danger && best.breaksPartial) res.reason = 'Boştaki bütün taşların yarım perde; tamamlanma ihtimali en düşük olan bu.';
@@ -521,7 +536,10 @@
       const i = order.indexOf(st.mySeat);
       const prev = order[(i - 1 + order.length) % order.length];
       const pile = (st.piles && st.piles[prev]) || [];
-      const top = pile[pile.length - 1];
+      // Önce en son atılan taşa bak (oyun sırası listesi ters yönde olsa bile doğru taş);
+      // yoksa sıra listesine göre önceki oyuncunun yığınının üstü.
+      const ld = st.lastDiscard;
+      const top = ld && ld.tile && ld.player !== st.mySeat ? ld.tile : pile[pile.length - 1];
       if (top) {
         const k = keyOf(top, okey);
         const counts = base.counts.slice();
@@ -600,9 +618,9 @@
         while (l && l.length >= 2) { groups.push([l.shift().id, l.shift().id]); kinds.push('cift'); }
       }
     };
-    // Önce seri perler, sonra kalan çiftler. Çift sayısı açmaya yetiyorsa (5) ya da çift açtıysam
-    // çiftler önce gelir, seriler kalan taşlardan kurulur.
-    const pairsFirst = a.current.pairs >= a.pairTarget || (a.opened && a.mode === 'cift');
+    // Önce seri perler, sonra kalan çiftler. Çiftle açma ihtimalim seriden yüksekse (5 çift dahil)
+    // ya da çift açtıysam çiftler önce gelir, seriler kalan taşlardan kurulur.
+    const pairsFirst = a.preferPairs != null ? a.preferPairs : (a.current.pairs >= a.pairTarget || (a.opened && a.mode === 'cift'));
     if (pairsFirst) {
       cift();
       // 5 çifte okeyle ulaşılıyorsa okeyi en büyük tek taşın yanına koy

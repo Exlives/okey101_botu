@@ -153,6 +153,19 @@ t('sunucu ipuçları: masaya işlenebilecek taşlar okunur', () => {
   assert.deepStrictEqual(s4.actionHints, {});
 });
 
+t('yerden alınacak taş: en son atılan taş izlenir (sıra listesi yanlış olsa bile)', () => {
+  const s5 = core.createState();
+  s5.turnOrder = [0, 3, 2, 1]; // ters yön: listeye göre 1'in öncesi 2 olurdu
+  s5.mySeat = 1;
+  const tile = { id: 77, joker: false, color: 2, num: 9 };
+  core.applyCommand(s5, 'setDiscardedTile', { player: 0, tile });
+  assert.deepStrictEqual(s5.lastDiscard, { player: 0, tile });
+  s5.currentPlayer = 1;
+  core.applyCommand(s5, 'setTookDiscardedTile', true);
+  assert.strictEqual(s5.lastDiscard, null);
+  assert.strictEqual(s5.piles[0].length, 0, 'alınan taş yığından düşmeli');
+  assert.ok((s5.takenBy[1] || []).some(t => t.id === 77), 'alan oyuncuya yazılmalı');
+});
 console.log(`\n${ok} test geçti.`);
 
 // Panel önizlemesi için örnek durum: DUMP=dosya.json node core.test.js

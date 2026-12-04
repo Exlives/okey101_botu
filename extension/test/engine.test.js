@@ -225,12 +225,12 @@ t('perdeki taşı attırmaz: seri ve çift perleri korunur', () => {
   assert.ok(!c.discards[0].breaksPair);
 });
 t('ıstaka düzeni: önce seri perler, sonra kalan çiftler', () => {
-  // K10-11-12-13 seri; kalan çiftler S5 S5 ve M7 M7 (ikinci K12 tek kalır)
-  const hand = T('K10 K11 K12 K13 K12 S5 S5 M7 M7 Y2 S9 M1 Y11 K3 S13 Y6 M4 K8 S1 Y9 M12');
+  // K10-11-12-13 seri + 11'ler grubu (79 puan, seri ağır basar); kalan çiftler S5 S5 ve M7 M7
+  const hand = T('K10 K11 K12 K13 S5 S5 M7 M7 S11 M11 Y11 Y2 M1 K3 S13 M4 K8 S1 Y9 M12 Y6');
   const L = E.rackLayout(state('K1', { hand, currentPlayer: 1, phase: 'TAKE' }));
   const firstCift = L.kinds.indexOf('cift');
   assert.ok(L.kinds[0] === 'seri' && firstCift > L.kinds.lastIndexOf('seri'), 'seriler önce: ' + L.kinds.join(','));
-  assert.strictEqual(L.kinds.filter(k => k === 'cift').length, 2, 'S5 S5, M7 M7 kalan çiftler (K12 seride kullanıldı)');
+  assert.strictEqual(L.kinds.filter(k => k === 'cift').length, 2, 'S5 S5, M7 M7 kalan çiftler');
   const all = L.groups.flat().concat(L.rest);
   assert.strictEqual(new Set(all).size, hand.length);
 });
@@ -255,6 +255,37 @@ t('seri açtıktan sonra: gelme ihtimali olan yarım peri bozmaz, ihtimali yoksa
   const t2 = dead.discards[0].tile;
   assert.ok(t2.color === 1 && (t2.num === 11 || t2.num === 12), 'ölü yarım per atılmalıydı: ' + JSON.stringify(t2));
   assert.ok(dead.reason.includes('ihtimali yok'));
+});
+t('son el: ortada 2 ya da 1 taş kalınca sonraki oyuncunun işine YARAMAYACAK taşı attırır', () => {
+  const hand = 'K1 K2 K3 M7 M8 Y4 S2 S4 K10 K11 K12 M1 M12 Y9 Y10 S9 S13 K5 Y2 M3 S7 J';
+  const takenBy = { 1: [{ id: 700, joker: false, color: 1, num: 12 }] };
+  for (const n of [2, 1]) {
+    const r = E.advise(state(hand, { stackSize: n, takenBy }));
+    assert.ok(r.lastTurn && r.lastMode === 'safe', 'safe modu bekleniyordu, ortada ' + n);
+    const top = r.discards[0];
+    assert.ok(!top.tile.joker && !top.danger);
+    assert.ok(top.opp.risk <= Math.min(...r.discards.map(d => d.opp.risk)) + 1e-9, 'en az yarayan taş önde olmalı');
+    assert.ok(r.reason.includes('yaramayacak'));
+  }
+  assert.strictEqual(E.advise(state(hand, { stackSize: 3, takenBy })).lastMode, 'feed');
+});
+t('ıstaka düzeni: çiftle açma ihtimali seriden yüksekse çiftler önce', () => {
+  // 3 çift, seri sadece 33 puan → çift yolu daha yakın
+  const st = state('K5 K5 M9 M9 S13 S13 Y2 K10 K11 K12 S3 M7 Y10 S6 M1 Y8 K3 S11 M4 Y12 K7', { currentPlayer: 1, phase: 'TAKE' });
+  const a = E.advise(st);
+  assert.ok(a.pairProgress > a.seriProgress && a.preferPairs);
+  assert.strictEqual(E.rackLayout(st, a).kinds[0], 'cift');
+});
+t('yandan alıp 5 çift yapabiliyorsam "yerden al" der (sıra listesi ters olsa bile)', () => {
+  const side = { id: 999, joker: false, color: 1, num: 10 };
+  const st = state('K5 K5 M9 M9 S13 S13 Y2 Y2 K10 S3 M7 Y10 S6 M1 Y8 K3 S11 M4 Y12 K7 M12', {
+    mySeat: 1, currentPlayer: 1, phase: 'TAKE', turnOrder: [0, 3, 2, 1],
+    piles: { 0: [side], 2: [{ id: 998, joker: false, color: 0, num: 1 }] }, lastDiscard: { player: 0, tile: side }
+  });
+  const a = E.advise(st);
+  assert.strictEqual(a.take.tile.id, 999);
+  assert.strictEqual(a.take.take, true, a.take.why);
+  assert.ok(a.take.why.includes('5 çift'));
 });
 t('hız: 22 taş < 300 ms', () => {
   const t0 = Date.now();

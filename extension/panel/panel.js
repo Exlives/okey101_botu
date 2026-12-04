@@ -43,7 +43,8 @@
       b.textContent = 'Son el:';
       const t = document.createElement('span');
       t.textContent = 'Ortada ' + a.stackAfterMe + ' taş kalıyor, sıra sana gelmeyecek. Elini tutmanın anlamı yok, ' +
-        'sonraki oyuncunun işine yarayabilecek taş öneriliyor. Okey ve işlek taşlar hariç.';
+        (a.lastMode === 'feed' ? 'sonraki oyuncunun işine yarayabilecek' : 'sonraki oyuncunun işine yaramayacak') +
+        ' taş öneriliyor. Okey ve işlek taşlar hariç.';
       lsb.replaceChildren(b, t);
     } else lsb.hidden = true;
 
@@ -52,7 +53,7 @@
     if (best && best.opp && !(myTurn && a.phase === 'TAKE')) {
       rb.hidden = false;
       const b = document.createElement('b');
-      b.textContent = a.lastTurn ? 'Sonraki oyuncuya yarama ihtimali:' : 'Sonraki oyuncuya yarama riski:';
+      b.textContent = a.lastMode === 'feed' ? 'Sonraki oyuncuya yarama ihtimali:' : 'Sonraki oyuncuya yarama riski:';
       const lvl = document.createElement('span');
       lvl.className = 'lvl ' + best.opp.level;
       lvl.textContent = best.opp.level;
@@ -386,6 +387,7 @@
     // Öneri ve perler
     const advice = renderAdvice(st);
     sendOverlay(st, advice);
+    maybeAutoArrange(st);
     renderMelds(st, advice);
     renderPartials(st, advice);
     renderLive(st, advice);
@@ -492,17 +494,20 @@
 
   // Istakayı düzenle: perler/çiftler/yarım perler soldan, işe yaramayanlar sağ alt köşeye
   let arrangeWait = null;
-  $('arrangeBtn').addEventListener('click', () => {
+  let arrangeAuto = false;
+  function doArrange(auto) {
     const msg = $('arrangeMsg');
     const st = last;
     let lay = null;
     try { lay = st && window.OkeyEngine.rackLayout(st); } catch (e) { console.error(e); }
-    if (!lay || st.tabId == null) { msg.textContent = 'Önce bir masaya otur.'; return; }
+    if (!lay || st.tabId == null) { if (!auto) msg.textContent = 'Önce bir masaya otur.'; return; }
+    arrangeAuto = auto;
     $('arrangeBtn').disabled = true;
-    msg.textContent = 'Düzenleniyor…';
+    msg.textContent = auto ? 'Çektiğin taşla yeniden diziliyor…' : 'Düzenleniyor…';
     chrome.tabs.sendMessage(st.tabId, { type: 'arrange', groups: lay.groups }).catch(() => {});
     clearTimeout(arrangeWait);
     arrangeWait = setTimeout(() => {
+      arrangeWait = null;
       $('arrangeBtn').disabled = false;
       msg.textContent = 'Oyundan cevap gelmedi. Oyun sayfasını yenileyip tekrar dene.';
     }, 2500);
@@ -510,6 +515,30 @@
     lay.kinds.forEach(k => { if (k in n) n[k]++; });
     $('arrangeBtn').dataset.summary = [n.seri && n.seri + ' seri', n.cift && n.cift + ' çift', n.yarim && n.yarim + ' yarım per']
       .filter(Boolean).join(', ') + (lay.rest.length ? '; ' + lay.rest.length + ' boş taş sağ alta' : '');
+  }
+  $('arrangeBtn').addEventListener('click', () => doArrange(false));
+
+  // Her taş çektiğimde otomatik düzenle: sıra bendeyken elime yeni bir taş girdiyse
+  // (ortadan ya da yerden), oyun taşı ıstakaya yerleştirsin diye kısa bir süre bekleyip diz.
+  let autoArrange = true;
+  let prevHand = null, prevRound = null, autoTimer = null;
+  function maybeAutoArrange(st) {
+    const ids = new Set((st.hand || []).filter(Boolean).map(t => t.id));
+    const drew = prevHand && prevRound === st.round && st.currentPlayer === st.mySeat &&
+      ids.size === prevHand.size + 1 && [...ids].some(id => !prevHand.has(id));
+    prevHand = ids;
+    prevRound = st.round;
+    if (!drew || !autoArrange) return;
+    clearTimeout(autoTimer);
+    autoTimer = setTimeout(() => doArrange(true), 700);
+  }
+  chrome.storage.local.get('autoArrange').then(({ autoArrange: v }) => {
+    autoArrange = v !== false;
+    $('autoArrange').checked = autoArrange;
+  });
+  $('autoArrange').addEventListener('change', e => {
+    autoArrange = e.target.checked;
+    chrome.storage.local.set({ autoArrange });
   });
   chrome.runtime.onMessage.addListener(m => {
     if (!m || m.type !== 'arrangeResult' || !arrangeWait) return;
@@ -518,7 +547,7 @@
     clearTimeout(arrangeWait);
     arrangeWait = null;
     $('arrangeBtn').disabled = false;
-    $('arrangeMsg').textContent = res.ok ? 'Dizildi: ' + ($('arrangeBtn').dataset.summary || 'tamam') : res.why;
+    $('arrangeMsg').textContent = res.ok ? (arrangeAuto ? 'Otomatik dizildi: ' : 'Dizildi: ') + ($('arrangeBtn').dataset.summary || 'tamam') : res.why;
   });
   chrome.storage.local.get('overlayOn').then(({ overlayOn: v }) => {
     overlayOn = v !== false;

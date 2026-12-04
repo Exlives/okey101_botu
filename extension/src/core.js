@@ -140,6 +140,7 @@
       takenBy: {},      // koltuk -> yerden aldığı taşlar (rakibin elinde olduğu bilinen)
       tableSets: null,
       actionHints: {},   // sunucunun ipuçları: { taşId: [{ how, set }] } — elimdeki taş masaya işlenebilir
+      lastDiscard: null, // { player, tile } — en son atılan, henüz alınmamış taş
       tableTiles: [],   // masaya açılmış perlerdeki tüm taşlar (taranmış)
       openAmount: null,
       openStates: {},
@@ -174,6 +175,7 @@
     st.tableTiles = [];
     st.openStates = {};
     st.actionHints = {};
+    st.lastDiscard = null;
   }
 
   // Yerdeki bir taş başka yerde (elimde / masada) görünürse yığından düşür.
@@ -279,13 +281,22 @@
         const seat = arg.player;
         const pile = st.piles[seat] || (st.piles[seat] = []);
         const tile = arg.tile;
-        if (!tile) return true; // temizleme / alttaki yok
+        if (!tile) { // temizleme / alttaki yok
+          if (st.lastDiscard && st.lastDiscard.player === seat) st.lastDiscard = null;
+          return true;
+        }
         if (st.seen[tile.id] && st.seen[tile.id].taken) return true; // zaten alınmış, tekrar ekleme
         // Koltuğumu bilmiyorsam: elimde olan bir taşı ilk kez atan koltuk benim
         if (st.mySeat == null && !st.seen[tile.id] && st.lastHandIds && st.lastHandIds.includes(tile.id)) st.mySeat = seat;
         const at = pile.findIndex(t => t.id === tile.id);
-        if (at >= 0) pile.length = at + 1; // üstteki alındı, bu tekrar en üste geldi
-        else pile.push(tile);
+        if (at >= 0) { // üstteki alındı, bu tekrar en üste geldi
+          pile.length = at + 1;
+          if (st.lastDiscard && st.lastDiscard.player === seat) st.lastDiscard = null;
+        } else {
+          pile.push(tile);
+          // Yerden alınabilecek taş: masada en son atılan taş (oyun sırası listesine güvenmeden)
+          st.lastDiscard = { player: seat, tile };
+        }
         if (!st.seen[tile.id]) st.seen[tile.id] = { tile, by: seat, taken: false };
         return true;
       }
@@ -294,6 +305,12 @@
         // true ise önceki oyuncunun yığınının üstü sıradaki oyuncuya geçer.
         if (arg !== true) return true;
         const taker = st.currentPlayer;
+        const ld = st.lastDiscard;
+        if (ld && ld.player !== taker) {
+          claimFromPiles(st, new Set([ld.tile.id]), taker);
+          st.lastDiscard = null;
+          return true;
+        }
         const from = prevSeat(st, taker);
         const pile = from != null ? st.piles[from] : null;
         if (pile && pile.length) claimFromPiles(st, new Set([pile[pile.length - 1].id]), taker);
