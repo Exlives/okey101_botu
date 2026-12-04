@@ -143,6 +143,8 @@
       actionHints: {},   // sunucunun ipuçları: { taşId: [{ how, set }] } — elimdeki taş masaya işlenebilir
       lastDiscard: null, // { player, tile } — en son atılan, henüz alınmamış taş
       tableTiles: [],   // masaya açılmış perlerdeki tüm taşlar (taranmış)
+      laid: {},         // koltuk -> bu elde masaya koyduğu taş sayısı (elinde kaç taş kaldığını tahmin için)
+      laidFromStart: false, // eli baştan izledik mi (değilse laid eksik olabilir)
       openAmount: null,
       openStates: {},
       indicatorLog: [], // gösterge değişim geçmişi (okey hatasını ayıklamak için)
@@ -177,6 +179,31 @@
     st.openStates = {};
     st.actionHints = {};
     st.lastDiscard = null;
+    st.laid = {};
+    st.laidFromStart = false;
+  }
+
+  // Masaya yeni giren taşları koyan oyuncuya yaz: yeni bir perse onu açan (creator),
+  // var olan pere eklendiyse sırası olan oyuncu. Masadan geri alınan taş (okeyin yerine
+  // taş koyup okeyi almak) sırası olan oyuncunun eline döner.
+  function countLaid(st, sets) {
+    const laid = st.laid || (st.laid = {});
+    const prevIds = new Set((st.tableTiles || []).map(t => t.id));
+    const prevSets = new Set((st.tableSets || []).map(s => s.id));
+    const nowIds = new Set();
+    const n = st.playerCount || 4;
+    const seatOk = x => typeof x === 'number' && x >= 0 && x < n;
+    const add = (seat, d) => { if (seatOk(seat)) laid[seat] = Math.max(0, (laid[seat] || 0) + d); };
+    for (const s of sets) {
+      const owner = !prevSets.has(s.id) && seatOk(s.creator) ? s.creator : st.currentPlayer;
+      for (const t of s.tiles) {
+        nowIds.add(t.id);
+        if (!prevIds.has(t.id)) add(owner, 1);
+      }
+    }
+    let back = 0;
+    for (const id of prevIds) if (!nowIds.has(id)) back++;
+    if (back) add(st.currentPlayer, -back);
   }
 
   // Yerdeki bir taş başka yerde (elimde / masada) görünürse yığından düşür.
@@ -233,6 +260,7 @@
       case 'roundBegin':
         resetRound(st);
         st.inRound = true;
+        st.laidFromStart = true;
         return true;
       case 'roundEnd':
         st.inRound = false;
@@ -324,6 +352,7 @@
       case 'setTableSets': {
         collectSamples(st, arg, 0);
         const sets = (Array.isArray(arg) ? arg : []).filter(s => s && Array.isArray(s.tiles));
+        countLaid(st, sets);
         st.tableSets = sets.map(s => {
           // originalValue: jokerin yerine geçtiği değer olabilir (aynı uzunluktaysa çözümlenmiş halini sakla)
           const ov = Array.isArray(s.originalValue) ? s.originalValue : [];

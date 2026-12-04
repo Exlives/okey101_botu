@@ -166,6 +166,21 @@ t('yerden alınacak taş: en son atılan taş izlenir (sıra listesi yanlış ol
   assert.strictEqual(s5.piles[0].length, 0, 'alınan taş yığından düşmeli');
   assert.ok((s5.takenBy[1] || []).some(t => t.id === 77), 'alan oyuncuya yazılmalı');
 });
+t('masaya koyulan taşlar oyunculara yazılır', () => {
+  const s7 = core.createState();
+  core.applyCommand(s7, 'roundBegin', null);
+  const tl = (id, c, n) => ({ id, joker: false, color: c, num: n });
+  s7.currentPlayer = 2;
+  core.applyCommand(s7, 'setTableSets', [{ id: 1, state: 'new', creator: 2, tiles: [tl(1, 0, 1), tl(2, 0, 2), tl(3, 0, 3)] }]);
+  assert.deepStrictEqual(s7.laid, { 2: 3 });
+  assert.strictEqual(s7.laidFromStart, true);
+  // koltuk 3 sırasında 2'nin perine işledi
+  s7.currentPlayer = 3;
+  core.applyCommand(s7, 'setTableSets', [{ id: 1, state: 'new', creator: 2, tiles: [tl(1, 0, 1), tl(2, 0, 2), tl(3, 0, 3), tl(4, 0, 4)] }]);
+  assert.deepStrictEqual(s7.laid, { 2: 3, 3: 1 });
+  core.applyCommand(s7, 'roundBegin', null);
+  assert.deepStrictEqual(s7.laid, {});
+});
 t('benden önceki oyuncu sıra değişiminden öğrenilir', () => {
   const s6 = core.createState();
   s6.mySeat = 1;

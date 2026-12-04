@@ -321,6 +321,56 @@
     return i < 0 ? null : o[(i + 1) % o.length];
   }
 
+  // Benden hemen önce oynayan koltuk: sıranın bana geçişinden öğrenilen, yoksa sıra listesi
+  function prevSeatOf(st) {
+    if (st.myPrev != null) return st.myPrev;
+    const o = st.turnOrder;
+    if (!o || st.mySeat == null) return null;
+    const i = o.indexOf(st.mySeat);
+    return i < 0 ? null : o[(i - 1 + o.length) % o.length];
+  }
+
+  const COLOR_NAMES = ['siyah', 'kırmızı', 'mavi', 'sarı'];
+  const isOpen = os => !!os && os !== 'not-opened';
+  const isPairOpen = os => isOpen(os) && /double|pair|cift|same/i.test(os);
+
+  // Her rakip için: nerede oturuyor, açtı mı (seri/çift), elinde tahminen kaç taş kaldı,
+  // yerden ne aldı (topladığı), hangi rengi bolca attı (toplamadığı).
+  // Not: 101'de attığım taşı sadece sonraki oyuncu alabilir; diğerleri için bu bilgi
+  // bitişe yakınlık (savunma) ve panelde göstermek için kullanılır.
+  function opponentProfiles(st) {
+    if (st.mySeat == null) return [];
+    const n = st.playerCount || 4;
+    const order = st.turnOrder || Array.from({ length: n }, (_, i) => i);
+    const next = nextSeatOf(st), prev = prevSeatOf(st);
+    const out = [];
+    for (const seat of order) {
+      if (seat === st.mySeat) continue;
+      const os = st.openStates && st.openStates[seat];
+      const laid = (st.laid && st.laid[seat]) || 0;
+      const opened = isOpen(os);
+      // Sıra dışındayken herkesin elinde 21 taş var; masaya koyduğu kadar azalır.
+      const left = opened ? Math.max(0, 21 - laid) : null;
+      const taken = ((st.takenBy && st.takenBy[seat]) || []).filter(t => t && !t.joker);
+      const pile = ((st.piles && st.piles[seat]) || []).filter(t => t && !t.joker);
+      const colorCount = [0, 0, 0, 0];
+      pile.forEach(t => colorCount[t.color]++);
+      const dumps = [];
+      for (let c = 0; c < 4; c++) if (colorCount[c] >= 3 && !taken.some(t => t.color === c)) dumps.push(c);
+      let threat = 0;
+      if (opened && left != null && st.laidFromStart !== false) threat = left <= 3 ? 2 : left <= 6 ? 1 : 0;
+      out.push({
+        seat,
+        rel: seat === next ? 'sonraki' : seat === prev ? 'önceki' : 'karşı',
+        opened, pairs: isPairOpen(os), laid, left,
+        approx: st.laidFromStart === false,
+        taken, dumps: dumps.map(c => COLOR_NAMES[c]),
+        threat
+      });
+    }
+    return out;
+  }
+
   function opponentRisk(key, st, live) {
     if (key == null || key < 0) return { risk: 0, level: 'yok', reasons: [] };
     const c = C(key), n = N(key);
@@ -349,7 +399,7 @@
     const collecting = taken.find(t => (t.color === c && Math.abs(t.num - n) <= 2) || t.num === n);
     if (collecting) {
       risk = Math.min(1, risk + 0.4);
-      reasons.push('Yerden ' + ['siyah', 'kırmızı', 'mavi', 'sarı'][collecting.color] + ' ' + collecting.num + ' aldı, bu taşları topluyor');
+      reasons.push('Yerden ' + COLOR_NAMES[collecting.color] + ' ' + collecting.num + ' aldı, bu taşları topluyor');
     }
     const os = st.openStates && st.openStates[next];
     if (os && os !== 'not-opened') { risk = Math.min(1, risk * 1.5 + 0.1); reasons.push('Açtı, işine yarayan taşı hemen alabilir'); }
@@ -460,6 +510,12 @@
     const ctx = { live, unseen, liveJokers, draws, opened, mode, target, pairTarget, wc, ws };
 
     const res = { mode, opened, target, pairTarget, unseen, draws, okey, isMyTurn: st.currentPlayer === st.mySeat, phase: st.phase };
+    // Rakipler ve savunma: açmış bir rakibin elinde az taş kaldıysa el her an bitebilir
+    const profiles = opponentProfiles(st);
+    res.opponents = profiles;
+    const threats = profiles.filter(p => p.threat > 0).sort((a, b) => a.left - b.left);
+    res.threat = threats[0] || null;
+    const nextThreat = profiles.find(p => p.rel === 'sonraki' && p.threat > 0) || null;
     const tableSets = st.tableSets && st.tableSets.some(s => s && s.tiles && s.tiles.length) ? st.tableSets : null;
 
     // Elin şu anki hali ve her taşın görevi
@@ -501,7 +557,9 @@
       const danger = !!fit;
       const opp = opponentRisk(k, st, live);
       // Sonraki oyuncuya yarama riski: o açtıysa daha pahalı
-      const oppWeight = opp.reasons.some(r => r.startsWith('Açtı')) ? 15 : 8;
+      let oppWeight = opp.reasons.some(r => r.startsWith('Açtı')) ? 15 : 8;
+      // Sonraki oyuncu bitmeye yakınsa ona taş vermek daha da pahalı
+      if (nextThreat) oppWeight *= nextThreat.threat === 2 ? 3 : 2;
       const useless = isUseless(roles[k]);
       // Bitmiş peri bozma: atınca seri per puanı ya da çift sayısı düşüyorsa o taş perde demektir.
       // Hangi perler korunur: çift açtıysam çiftler, seri yolundaysam seriler, karmada ikisi.
@@ -516,6 +574,13 @@
         tile: t, key: k, ev, danger, fit: fit ? fit.how : null, opp, useless, role: roles[k], inMeld, breaksSeri, breaksPair, breaksPartial,
         score: ev.score + tie + (useless ? USELESS_BONUS : 0) - (danger ? 1000 : 0) - (inMeld ? 300 : 0) - (breaksPartial ? 150 : 0) - opp.risk * oppWeight
       });
+      // Savunma (açtıysam): el biterse elimde kalan taşların sayı toplamı ceza yazılır.
+      // Bir rakip bitişe yakınken perde olmayan yüksek taşları önce elden çıkar.
+      if (opened && res.threat && !danger && !inMeld) {
+        const c = candidates[candidates.length - 1];
+        c.defense = n * (res.threat.threat === 2 ? 2 : 1);
+        c.score += c.defense;
+      }
     }
     // Son el: ben attıktan sonra ortada kalan taşlar diğer oyunculara yetiyor, sıra bana bir
     // daha gelmeyecek ve şu an açamıyorum. Elimi korumanın anlamı kalmadı:
@@ -572,6 +637,43 @@
     }
     // (elde fazladan taş varken en az çekiş sayısı sıralamadan sonra belli olur)
     candidates.sort((a, b) => b.score - a.score);
+
+    // Okeyi saklama: okey her taşın yerine geçer ve okeyle bitmek rakiplere iki kat yazar.
+    // Okeysiz de açabiliyorsam ya da açtıktan sonra okey bitişi kısaltmıyorsa elde tutulsun.
+    if (base.wild > 0) {
+      if (!opened) {
+        const bmNo = bestMelds(base.counts, base.wild - 1);
+        const piNo = pairInfo(base.counts, base.wild - 1);
+        if (mode !== 'cift' && bm0.pts >= target && bmNo.pts >= target) {
+          res.keepOkey = 'seri';
+          res.okeyNote = { kind: 'keep', text: 'Okeysiz de seriyle açabiliyorsun (' + bmNo.pts + ' puan). Okeyi perlere koyma, elde tut: her taşın yerine geçer, bitişte son taş olarak atarsan iki kat yazar.' };
+        } else if (bm0.pts < target && pi0.pairs >= pairTarget && piNo.pairs >= pairTarget) {
+          res.keepOkey = 'cift';
+          res.okeyNote = { kind: 'keep', text: 'Okeysiz de ' + piNo.pairs + ' çiftle açabiliyorsun. Okeyi çifte harcama, elde tut.' };
+        } else if (bm0.pts >= target || pi0.pairs >= pairTarget) {
+          res.okeyNote = { kind: 'need', text: 'Açmak için okeyi kullanman gerekiyor.' };
+        }
+      } else if (res.finish && !res.finish.canFinishNow) {
+        const finNo = finishInfo(base.counts, base.wild - 1, tableSets, mode, hintKeys).remaining;
+        // Okeyi elde tutup en son atmak: kalan taşlar + okey; masaya koymaktan kötü değilse sakla
+        if (finNo + 1 <= res.finish.remaining) {
+          res.keepOkey = mode === 'cift' ? 'cift' : 'seri';
+          res.okeyNote = { kind: 'keep', text: 'Okeyi masaya işleme, elde tut: bitişte son taş olarak atarsan rakiplere iki kat yazar.' };
+        }
+      }
+    }
+
+    // Savunma notu
+    if (res.threat) {
+      const t = res.threat;
+      res.defense = {
+        seat: t.seat, rel: t.rel, left: t.left, level: t.threat, pairs: t.pairs,
+        tip: opened
+          ? 'Perde olmayan yüksek taşlarını önce at; el biterse elinde kalanların toplamı ceza yazılır.'
+          : 'Açamadan el biterse ceza yersin; açmaya en yakın yolu oyna.',
+        noFeed: t.rel === 'sonraki'
+      };
+    }
     if (res.finish && res.finish.minDraws == null) res.finish.minDraws = candidates[0] && candidates[0].finishP > 0 ? 1 : 2;
     res.discards = candidates.slice(0, 4);
     res.uselessTiles = candidates.filter(c => c.useless && !c.danger).map(c => c.tile);
@@ -734,6 +836,9 @@
       return c;
     };
     // Seri perler: kalan taşlarla en iyi diziliş, hücre sırasıyla (okeyin yeri korunur)
+    // Okey saklanacaksa perlere ve çiftlere katılmaz, en başta ayrı durur
+    const keep = a.keepOkey ? Math.min(1, jokers.length) : 0;
+    const kept = jokers.splice(0, keep);
     const seri = () => {
       const bm = bestMelds(poolCounts(), jokers.length);
       for (const m of bm.melds) {
@@ -770,13 +875,14 @@
       groups.push(ids); kinds.push('yarim');
     }
     // Kullanılmayan okeyler en başa, tek başına grup
+    jokers.unshift(...kept);
     if (jokers.length) { groups.unshift(jokers.map(t => t.id)); kinds.unshift('okey'); }
     const rest = [];
     for (const l of pool.values()) rest.push(...l);
     return { groups, kinds, rest: rest.map(t => t.id) };
   }
 
-  const api = { advise, rackLayout, bestMelds, normalize, pairInfo, fitsTable, fitsTableInfo, opponentRisk, nextSeatOf, K };
+  const api = { advise, rackLayout, bestMelds, normalize, pairInfo, fitsTable, fitsTableInfo, opponentRisk, opponentProfiles, nextSeatOf, prevSeatOf, K };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.OkeyEngine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

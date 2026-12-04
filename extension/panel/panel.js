@@ -63,6 +63,31 @@
       }
     } else fb.hidden = true;
 
+    // Rakip bitişe yakın: savunma
+    const thb = $('threatBox');
+    if (a.defense) {
+      const df = a.defense;
+      thb.hidden = false;
+      const b = document.createElement('b');
+      b.textContent = df.level === 2 ? 'Dikkat, el bitebilir!' : 'Rakip bitişe yaklaşıyor:';
+      const t = document.createElement('span');
+      t.textContent = seatLabel(st, df.seat) + ' ' + (df.pairs ? 'çift ' : '') + 'açtı, elinde ~' + df.left + ' taş kaldı. ' +
+        df.tip + (df.noFeed ? ' Attığın taşı o alabilir, işine yarayacak taş verme.' : '');
+      thb.replaceChildren(b, t);
+    } else thb.hidden = true;
+
+    // Okeyi saklama
+    const okb = $('okeyBox');
+    if (a.okeyNote) {
+      okb.hidden = false;
+      okb.className = 'risk okeynote' + (a.okeyNote.kind === 'need' ? ' need' : '');
+      const b = document.createElement('b');
+      b.textContent = 'Okey:';
+      const t = document.createElement('span');
+      t.textContent = a.okeyNote.text;
+      okb.replaceChildren(b, t);
+    } else okb.hidden = true;
+
     // Son el: sıra bana bir daha gelmeyecek ve açamıyorum
     const lsb = $('lastBox');
     if (a.lastTurn) {
@@ -377,6 +402,7 @@
   // Koltuğun bana göre konumu
   function seatLabel(st, seat) {
     if (seat === st.mySeat) return 'Sen';
+    if (st.myPrev != null && seat === st.myPrev) return 'Senden önceki';
     const o = st.turnOrder;
     if (!o || st.mySeat == null) return 'Oyuncu ' + seat;
     const n = o.length;
@@ -461,6 +487,8 @@
       order.splice(0, order.length, ...rot.slice(1).reverse(), rot[0]);
     }
     let any = false;
+    let profiles = [];
+    try { profiles = window.OkeyEngine ? window.OkeyEngine.opponentProfiles(st) : []; } catch (e) { profiles = []; }
     for (const seat of order) {
       const pile = (st.piles && st.piles[seat]) || [];
       const taken = (st.takenBy && st.takenBy[seat]) || [];
@@ -474,7 +502,24 @@
       const row = document.createElement('div');
       row.className = 'tiles';
       pile.forEach(t => row.append(tileEl(t, okey, { small: true })));
-      box.append(who, row);
+      box.append(who);
+      // Rakip profili: açtı mı, elinde kaç taş kaldı, hangi rengi bolca attı
+      const pr = profiles.find(p => p.seat === seat);
+      if (pr) {
+        const bits = [];
+        if (pr.opened) bits.push(pr.pairs ? 'çift açtı' : 'açtı');
+        if (pr.opened && pr.left != null) bits.push('elinde ' + (pr.approx ? 'en çok ' : '~') + pr.left + ' taş');
+        if (pr.taken.length) bits.push('topluyor: ' + pr.taken.slice(-3).map(t => ['siyah', 'kırmızı', 'mavi', 'sarı'][t.color] + ' ' + t.num).join(', '));
+        if (pr.dumps.length) bits.push('bolca attığı: ' + pr.dumps.join(', '));
+        if (bits.length) {
+          const pf = document.createElement('div');
+          pf.className = 'prof';
+          if (pr.threat) { const h = document.createElement('span'); h.className = 'hot'; h.textContent = 'Bitişe yakın · '; pf.append(h); }
+          pf.append(document.createTextNode(bits.join(' · ')));
+          box.append(pf);
+        }
+      }
+      box.append(row);
       if (taken.length) {
         const trow = document.createElement('div');
         trow.className = 'tiles';

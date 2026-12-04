@@ -306,6 +306,45 @@ t('ıstaka düzeni: seriyle açabiliyorsam 5 çift olsa bile seriler önce', () 
   assert.ok(!a.preferPairs);
   assert.strictEqual(E.rackLayout(st, a).kinds[0], 'seri');
 });
+t('savunma: açmış rakibin elinde az taş kaldıysa uyarır, açtıysam yüksek boş taşı attırır', () => {
+  const hand = 'K1 K2 K3 M4 M5 M6 S7 S8 S9 Y10 Y11 Y12 K10 M10 S10 S2 Y13 M1 K7 Y3 S5 K12';
+  const opp = { openStates: { 0: 'normal', 2: 'normal' }, laid: { 2: 18 }, laidFromStart: true };
+  const r = E.advise(state(hand, opp));
+  assert.ok(r.defense && r.defense.level === 2 && r.defense.left === 3 && r.defense.rel === 'karşı', JSON.stringify(r.defense));
+  assert.ok(r.defense.tip.includes('yüksek'));
+  const best = r.discards[0];
+  assert.ok(best.defense > 0, 'savunma puanı eklenmeli');
+  assert.ok(best.tile.num >= 10, 'yüksek boş taş beklenirdi: ' + JSON.stringify(best.tile));
+  // el ortasında bağlandıysak (sayım eksik) uyarı verilmez
+  assert.ok(!E.advise(state(hand, Object.assign({}, opp, { laidFromStart: false }))).defense);
+  // az taş koymuş rakip tehdit değil
+  assert.ok(!E.advise(state(hand, Object.assign({}, opp, { laid: { 2: 10 } }))).defense);
+});
+t('savunma: açamadıysam ve sonraki oyuncu bitişe yakınsa ona taş verme der', () => {
+  const hand = 'K1 K2 K3 M7 M8 Y4 S2 S4 K10 K11 K12 M1 M12 Y9 Y10 S9 S13 K5 Y2 M3 S7 K6';
+  const r = E.advise(state(hand, { openStates: { 1: 'normal' }, laid: { 1: 16 }, laidFromStart: true }));
+  assert.ok(r.defense && r.defense.noFeed && r.defense.rel === 'sonraki' && r.defense.level === 1);
+  assert.ok(r.defense.tip.startsWith('Açamadan'));
+  const prof = E.opponentProfiles(state(hand, { openStates: { 1: 'pairs' }, laid: { 1: 12 }, laidFromStart: true }));
+  const p1 = prof.find(p => p.seat === 1);
+  assert.ok(p1.opened && p1.pairs && p1.left === 9 && p1.threat === 0);
+  assert.deepStrictEqual(prof.map(p => p.rel), ['sonraki', 'karşı', 'önceki']);
+});
+t('okey: okeysiz de açabiliyorsam okeyi elde tut der, ıstakada okey ayrı durur', () => {
+  const st = state('K10 K11 K12 K13 M11 M12 M13 S11 S12 S13 J S2 Y5 M1 K3 Y8 S6 M4 Y1 K7 S9', { currentPlayer: 1, phase: 'TAKE' });
+  const a = E.advise(st);
+  assert.strictEqual(a.keepOkey, 'seri');
+  assert.ok(a.okeyNote.text.includes('Okeysiz'));
+  const lay = E.rackLayout(st, a);
+  assert.strictEqual(lay.kinds[0], 'okey');
+  const jid = st.hand.find(t => t.joker).id;
+  lay.groups.slice(1).forEach(g => assert.ok(!g.includes(jid), 'okey bir pere girmemeli'));
+});
+t('okey: açmak için okey gerekiyorsa söyler', () => {
+  const a = E.advise(state('K10 K11 K12 K13 M11 M12 M13 S8 S9 J S2 Y5 M1 K3 Y8 S6 M4 Y1 K7 Y12 K5', { currentPlayer: 1, phase: 'TAKE' }));
+  assert.ok(a.current.pts >= 101);
+  assert.ok(!a.keepOkey && a.okeyNote && a.okeyNote.kind === 'need', JSON.stringify(a.okeyNote));
+});
 t('yerdeki taş: sadece benden önceki oyuncunun attığı taşa bakılır', () => {
   const hand = 'K5 K5 M9 M9 S13 S13 Y2 K10 K11 K12 S3 M7 Y10 S6 M1 Y8 K3 S11 M4 Y12 K7';
   const tile = { id: 500, joker: false, color: 2, num: 13 };
