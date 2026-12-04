@@ -503,7 +503,7 @@
     if (!lay || st.tabId == null) { if (!auto) msg.textContent = 'Önce bir masaya otur.'; return; }
     arrangeAuto = auto;
     $('arrangeBtn').disabled = true;
-    msg.textContent = auto ? 'Çektiğin taşla yeniden diziliyor…' : 'Düzenleniyor…';
+    msg.textContent = auto ? 'Yeniden diziliyor…' : 'Düzenleniyor…';
     chrome.tabs.sendMessage(st.tabId, { type: 'arrange', groups: lay.groups }).catch(() => {});
     clearTimeout(arrangeWait);
     arrangeWait = setTimeout(() => {
@@ -518,17 +518,30 @@
   }
   $('arrangeBtn').addEventListener('click', () => doArrange(false));
 
-  // Her taş çektiğimde otomatik düzenle: sıra bendeyken elime yeni bir taş girdiyse
-  // (ortadan ya da yerden), oyun taşı ıstakaya yerleştirsin diye kısa bir süre bekleyip diz.
+  // Otomatik düzenle: taş çektiğimde (ortadan ya da yerden elime yeni taş girdiyse) ve taş
+  // attığımda (elimden çıkan taş yere benim attığım taş olarak düştüyse) ıstakayı yeniden diz.
+  // Oyun taşı ıstakaya yerleştirsin / kaldırsın diye kısa bir süre bekliyoruz.
   let autoArrange = true;
-  let prevHand = null, prevRound = null, autoTimer = null;
+  let prevHand = null, prevRound = null, autoTimer = null, pendingGone = null;
   function maybeAutoArrange(st) {
     const ids = new Set((st.hand || []).filter(Boolean).map(t => t.id));
-    const drew = prevHand && prevRound === st.round && st.currentPlayer === st.mySeat &&
-      ids.size === prevHand.size + 1 && [...ids].some(id => !prevHand.has(id));
+    let trigger = false;
+    if (prevHand && prevRound === st.round) {
+      const drew = st.currentPlayer === st.mySeat &&
+        ids.size === prevHand.size + 1 && [...ids].some(id => !prevHand.has(id));
+      const gone = [...prevHand].filter(id => !ids.has(id));
+      if (ids.size === prevHand.size - 1 && gone.length === 1) pendingGone = { id: gone[0], at: Date.now() };
+      // Elden çıkan taş yere benim attığım taş olarak düştü mü (masaya işlenen taş sayılmaz).
+      // El ve yer mesajları ayrı gelebildiği için birkaç saniye eşleşmeyi bekliyoruz.
+      const ld = st.lastDiscard;
+      const discarded = !!(pendingGone && Date.now() - pendingGone.at < 3000 &&
+        ld && ld.player === st.mySeat && ld.tile && ld.tile.id === pendingGone.id);
+      if (discarded) pendingGone = null;
+      trigger = drew || discarded;
+    }
     prevHand = ids;
     prevRound = st.round;
-    if (!drew || !autoArrange) return;
+    if (!trigger || !autoArrange) return;
     clearTimeout(autoTimer);
     autoTimer = setTimeout(() => doArrange(true), 700);
   }
