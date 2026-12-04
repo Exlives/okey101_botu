@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "Okey Asistan",
+  "version": "0.1.0",
+  "description": "Altınstar 101 Okey masasını izler; elini, göstergeyi ve atılan taşları yan panelde gösterir.",
+  "permissions": ["sidePanel", "storage", "scripting", "tabs"],
+  "host_permissions": ["https://*.altinstar.com/*"],
+  "background": {
+    "service_worker": "src/background.js"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Okey Asistan",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  },
+  "side_panel": {
+    "default_path": "panel/panel.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://*.altinstar.com/*"],
+      "js": ["src/core.js", "src/hook.js", "src/overlay.js"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://*.altinstar.com/*"],
+      "js": ["src/relay.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ]
+}

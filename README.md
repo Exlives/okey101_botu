@@ -1,0 +1,66 @@
+# Okey Asistan
+
+Altınstar'daki 101 Okey masasını izleyen Chrome/Edge uzantısı. Yan panelde canlı olarak şunları gösteriyor:
+
+- **öneri:** hangi taşı atman gerektiği (bitmiş seri perlerindeki ve çiftlerindeki taşlar önerilmez; bütün taşların perdeyse en az zarar vereni seçer) (ve 3 alternatif), sıra sendeyken yerden mi alman yoksa ortadan mı çekmen gerektiği
+- **işlek taş uyarısı:** masadaki perlere işlenebilen (atınca ceza yediren) taşlar kırmızı uyarıyla gösterilir, asla önerilmez
+- **oyunun üstünde işaret:** işlek taşlar oyundaki ıstakanda kırmızı çerçeve ve "İŞLEK" etiketiyle, sıra sendeyken atman önerilen taş yeşil çerçeve ve "AT" etiketiyle işaretlenir. Sıra sana gelip taş çekeceğin zaman ortadaki deste yeşil **BURADAN ÇEK**, yerden alman gerekiyorsa önceki oyuncunun attığı taş mavi **YERDEN AL** çerçevesiyle işaretlenir. Paneldeki **Oyunda göster** kutusuyla açıp kapatabilirsin. İşaretler panel açıkken güncellenir, paneli kapatınca birkaç saniye içinde kaybolur.
+- **ıstakayı düzenle:** paneldeki butona basınca oyundaki ıstakan dizilir. Önce seri perler, sonra kalan taşlardaki çiftler, sonra yarım perler soldan yan yana gelir; işine yaramayan taşlar sağ alt köşeye toplanır. Elinde 5 çift varsa (okeyle tamamlanan dahil) ya da çift açtıysan çiftler en başa gelir. Oyunun kendi dizme fonksiyonunu kullanıyor, sadece ıstakanın görünümünü değiştiriyor. Oyunda "perleri otomatik birleştir" ayarı açıksa gruplar per olarak da birleşir.
+- **son el:** sen attıktan sonra ortadaki taşlar diğer oyunculara yetiyor, sıra sana bir daha gelmeyecekse ve açamıyorsan, sonraki oyuncunun işine yarayabilecek taşı önerir. Okey ve işlek taşlar yine önerilmez.
+- **rakip okuma:** attığın taşın senden sonraki oyuncuya yarama riski (düşük / orta / yüksek) ve sebebi
+- açmaya hazırsan "Açabilirsin!" uyarısı; açtıysan masaya işleyebileceğin taşlar
+- masadaki perler ve kimin açtığı
+- seri açma puanın (x / 101) veya çift sayın (x / 5)
+- ortadan çekince işine yarayacak taş gelme olasılığı ve en çok işine yarayacak taşlar
+- elindeki en iyi per dizilişi
+- **yarım perler:** bir taşı eksik perlerin, hangi taşın tamamlayacağı ve gelme yüzdesi
+- **kalan taşlar tablosu:** 4 renk × 13 sayı; her taştan oyunda kaç tane kaldığı, bitenler, elindekiler. Üzerine gelince gelme ihtimali yazar.
+- elindeki taşlar, gösterge, okey, ortada kalan taş sayısı
+- sıranın kimde olduğu, her oyuncunun attığı ve yerden aldığı taşlar
+
+Olasılıklar, henüz görülmemiş taşlara göre hesaplanıyor: elin, gösterge, yere atılan ve masaya açılan taşlar düşülüyor.
+
+## Kurulum (Chrome veya Edge)
+
+1. Adres çubuğuna `chrome://extensions` yaz (Edge'de `edge://extensions`).
+2. Sağ üstten **Geliştirici modu**nu aç.
+3. **Paketlenmemiş öğe yükle** butonuna bas ve bu klasördeki `extension` klasörünü seç.
+4. Araç çubuğundaki yapboz simgesinden **Okey Asistan**'ı sabitle.
+5. Altınstar oyun sayfasını aç (açıksa **yenile**). Uzantı oyunun bağlantısını sayfa yüklenirken yakalıyor.
+6. Okey Asistan simgesine tıkla, yan panel açılır. Bir 101 masasına oturunca taşlar görünür.
+
+Uzantıyı yeniden yükledikten sonra oyun sayfasını yenilemene gerek yok. Uzantı açık oyun sekmesine kendini otomatik bağlar, sayfada kalan eski sürümü durdurup masanın durumunu ondan devralır. (Bu devralma özelliğinden önceki bir sürüm sayfada çalışıyorsa oyun sayfasını bir kez yenilemen gerekir.) Panel boş kalırsa sağ üstteki **⟳** butonuna bas, dinleyiciyi oyuna yeniden takar ve paneli yeniler. El ortasında bağlanırsa koltuğunu ve oyun sırasını birkaç hamle içinde kendisi bulur.
+
+## Nasıl çalışıyor
+
+Oyun masayı canvas'a çizdiği için taşlar sayfadan okunamıyor. Bunun yerine uzantı, oyunun sunucuyla konuştuğu WebSocket mesajlarını dinliyor ve çözüyor. Sunucuya hiçbir şey göndermiyor.
+
+Oyunun üstündeki işaretler için uzantı, oyunun ıstaka nesnesini yakalayıp taşların ekrandaki yerini okuyor ve canvas'ın üstüne tıklamayı engellemeyen çerçeveler koyuyor. Bu kısım oyunun iç yapısına bağlı. Oyun güncellenirse işaretler kayabilir ya da görünmeyebilir. O durumda kutuyu kapat, panel çalışmaya devam eder.
+
+| Dosya | Görev |
+|---|---|
+| `extension/src/core.js` | İkili mesaj çözücü + masa durumu |
+| `extension/src/hook.js` | Oyun sayfasında WebSocket'i dinler |
+| `extension/src/overlay.js` | Istakadaki taşların üstüne işaret çizer |
+| `extension/src/relay.js` | Durumu sayfadan uzantıya iletir |
+| `extension/src/background.js` | Durumu saklar, paneli açar |
+| `extension/panel/engine.js` | Öneri motoru: per arama, çift, olasılık, işlek taş kontrolü |
+| `extension/panel/` | Yan panel arayüzü |
+| `docs/protokol-notlari.md` | Çözülen mesaj formatı |
+
+## Test
+
+```
+node extension/test/core.test.js
+node extension/test/engine.test.js
+```
+
+Çekirdek testleri, canlı masadan yakalanan gerçek mesaj baytlarını kullanıyor.
+
+## Bilinen eksikler
+
+- Oyunun üstündeki işaretler, uzantı oyun ortasında bağlandıysa ıstakaya ilk yeni taş geldiğinde (çekince) görünmeye başlar. Sayfayı yenileyerek girersen hemen görünür.
+- Masadaki serilerde okeyin hangi sayının yerine geçtiği, taşların sırasından çıkarılıyor. Canlıda doğrulanacak.
+- Seriler 1-2-3 gibi başlayabilir; 12-13-1 seri sayılmıyor.
+- Rakip okuma sadece senden sonraki oyuncuya bakıyor ve sezgisel çalışıyor. Rakibin elini tahmin etmiyor.
+- Oyuncu isimleri yok, oyuncular sana göre konumlarıyla (senden önceki / karşındaki / senden sonraki) gösteriliyor.

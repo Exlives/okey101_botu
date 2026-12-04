@@ -1,0 +1,571 @@
+// Okey Asistan — yan panel: oturum deposundaki durumu çizer.
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const COLOR_NAMES = ['Siyah', 'Kırmızı', 'Mavi', 'Sarı'];
+  const PHASES = { TAKE: 'taş çekecek', DISCARD: 'taş atacak', LAY: 'per açabilir' };
+  const MY_PHASES = { TAKE: 'taş çek', DISCARD: 'taş at', LAY: 'per açabilirsin' };
+  const tileName = t => (t.joker ? 'Okey' : COLOR_NAMES[t.color] + ' ' + t.num);
+  const fromKey = k => ({ color: Math.floor(k / 13), num: (k % 13) + 1 });
+  const pct = p => '%' + Math.round(p * 100);
+
+  function renderAdvice(st) {
+    const box = $('advice');
+    let a = null;
+    try { a = window.OkeyEngine ? window.OkeyEngine.advise(st) : null; } catch (e) { console.error(e); }
+    box.hidden = !a;
+    if (!a) return null;
+    const okey = st.okey;
+    const best = a.discards && a.discards[0];
+    const myTurn = a.isMyTurn;
+    let title, why, tile = null;
+
+    if (myTurn && a.phase === 'TAKE') {
+      if (a.take && a.take.take) { title = 'Yerden al: ' + tileName(a.take.tile); why = a.take.why; tile = a.take.tile; }
+      else { title = 'Ortadan çek'; why = a.take ? 'Yerdeki taş: ' + a.take.why : 'Yerde alınacak taş yok.'; }
+    } else if (best) {
+      title = (myTurn ? 'At: ' : 'En zayıf taşın: ') + tileName(best.tile);
+      why = (myTurn ? '' : 'Sıra sende değil, önizleme. ') + (a.reason || '');
+      tile = best.tile;
+    } else {
+      title = 'Öneri yok';
+      why = '';
+    }
+    $('adviceTile').replaceChildren(...(tile ? [tileEl(tile, okey)] : []));
+    $('adviceTitle').textContent = title;
+    $('adviceWhy').textContent = why;
+
+    // Son el: sıra bana bir daha gelmeyecek ve açamıyorum
+    const lsb = $('lastBox');
+    if (a.lastTurn) {
+      lsb.hidden = false;
+      const b = document.createElement('b');
+      b.textContent = 'Son el:';
+      const t = document.createElement('span');
+      t.textContent = 'Ortada ' + a.stackAfterMe + ' taş kalıyor, sıra sana gelmeyecek. Elini tutmanın anlamı yok, ' +
+        'sonraki oyuncunun işine yarayabilecek taş öneriliyor. Okey ve işlek taşlar hariç.';
+      lsb.replaceChildren(b, t);
+    } else lsb.hidden = true;
+
+    // Sonraki oyuncuya yarama riski (önerilen taş için)
+    const rb = $('riskBox');
+    if (best && best.opp && !(myTurn && a.phase === 'TAKE')) {
+      rb.hidden = false;
+      const b = document.createElement('b');
+      b.textContent = a.lastTurn ? 'Sonraki oyuncuya yarama ihtimali:' : 'Sonraki oyuncuya yarama riski:';
+      const lvl = document.createElement('span');
+      lvl.className = 'lvl ' + best.opp.level;
+      lvl.textContent = best.opp.level;
+      const why2 = document.createElement('span');
+      why2.className = 'muted';
+      why2.textContent = best.opp.reasons.length ? '— ' + best.opp.reasons.join('; ') : '';
+      rb.replaceChildren(b, lvl, why2);
+    } else rb.hidden = true;
+
+    // İşlek taş uyarısı: masadaki perlere işlenen taşları atma
+    const wb = $('warnBox');
+    const dangers = a.dangerTiles || [];
+    if (dangers.length) {
+      wb.hidden = false;
+      const b = document.createElement('b');
+      b.textContent = 'İşlek taş — atarsan ceza:';
+      wb.replaceChildren(b, ...dangers.map(d => {
+        const el = tileEl(d.tile, okey, { small: true });
+        el.title += ' — ' + d.how + ' işlenir';
+        return el;
+      }));
+    } else wb.hidden = true;
+
+    // Açtıysan: masaya işleyebileceğin taşlar / açmadıysan: açmaya hazır mısın
+    const lb = $('layBox');
+    const pairsOk = a.mode !== 'seri' && a.current.pairs >= a.pairTarget;
+    const seriOk = a.mode !== 'cift' && a.current.pts >= a.target;
+    const canOpen = !a.opened && (pairsOk || seriOk);
+    if (canOpen) {
+      lb.hidden = false;
+      const b = document.createElement('b');
+      b.textContent = 'Açabilirsin!';
+      const s = document.createElement('span');
+      s.textContent = seriOk
+        ? a.current.pts + ' puanlık perin var (' + a.target + ' gerekiyor). Aşağıdaki perleri aç.'
+        : a.current.pairs + ' çiftin var (' + a.pairTarget + ' gerekiyor).';
+      lb.replaceChildren(b, s);
+    } else if (a.layable && a.layable.length) {
+      lb.hidden = false;
+      const b = document.createElement('b');
+      b.textContent = 'Masaya işleyebileceğin:';
+      lb.replaceChildren(b, ...a.layable.map(d => {
+        const el = tileEl(d.tile, okey, { small: true });
+        el.title += ' — ' + d.how;
+        return el;
+      }));
+    } else lb.hidden = true;
+
+    // Önceki oyuncunun yerdeki taşı (sıra bende TAKE değilken de bilgi olarak)
+    const tb = $('takeBox');
+    // Sıra bendeyse ve çekme aşaması geçtiyse (zaten çektim) gösterme
+    if (a.take && !myTurn) {
+      tb.hidden = false;
+      tb.className = 'take' + (a.take.take ? ' yes' : '');
+      const label = document.createElement('b');
+      label.textContent = a.take.take ? 'Yerden alınabilir:' : 'Yerdeki taş:';
+      const txt = document.createElement('span');
+      txt.textContent = a.take.why;
+      tb.replaceChildren(label, tileEl(a.take.tile, okey, { small: true }), txt);
+    } else tb.hidden = true;
+
+    // Göstergeler
+    let label, val, frac;
+    if (a.mode === 'cift') { label = 'Çift'; val = a.current.pairs + ' / ' + a.pairTarget; frac = a.current.pairs / a.pairTarget; }
+    else if (a.mode === 'karma') {
+      label = 'Seri ve çift birlikte';
+      val = a.current.pts + ' / ' + a.target + ' · ' + a.current.pairs + ' / ' + a.pairTarget + ' çift';
+      frac = Math.max(a.current.pts / a.target, a.current.pairs / a.pairTarget);
+    }
+    else if (a.opened) { label = 'Açtın — perdeki puan'; val = a.current.pts; frac = 1; }
+    else { label = 'Seri açma puanı'; val = a.current.pts + ' / ' + a.target; frac = a.current.pts / a.target; }
+    $('meterLabel').textContent = label;
+    $('meterVal').textContent = val;
+    $('meterBar').style.width = Math.min(100, frac * 100) + '%';
+    const odds = a.drawOdds ? a.drawOdds.p : 0;
+    $('oddsVal').textContent = pct(odds);
+    $('oddsBar').style.width = Math.min(100, odds * 100) + '%';
+
+    // Alternatifler
+    const alts = $('alts');
+    alts.replaceChildren();
+    const rest = (a.discards || []).slice(myTurn && a.phase === 'TAKE' ? 0 : 1, 4);
+    if (rest.length) {
+      alts.append(document.createTextNode(myTurn && a.phase === 'TAKE' ? 'Sonra atılacak:' : 'Alternatif:'));
+      rest.forEach(d => {
+        const s = document.createElement('span');
+        s.className = 'alt';
+        s.append(tileEl(d.tile, okey, { small: true }));
+        if (d.danger) s.append(document.createTextNode('⚠'));
+        else if (d.opp) {
+          const dot = document.createElement('span');
+          dot.className = 'dot ' + d.opp.level;
+          dot.title = 'Sonraki oyuncuya yarama riski: ' + d.opp.level + (d.opp.reasons.length ? ' — ' + d.opp.reasons.join('; ') : '');
+          s.append(dot);
+        }
+        alts.append(s);
+      });
+    }
+
+    // İşine yaramayan taşlar (ne pere, ne çifte, ne yarım pere giren)
+    const ub = $('useless');
+    const useless = a.uselessTiles || [];
+    ub.replaceChildren();
+    if (useless.length) {
+      ub.append(document.createTextNode('İşine yaramayanlar:'));
+      const row = document.createElement('span');
+      row.className = 'tiles';
+      useless.forEach(t => row.append(tileEl(t, okey, { small: true })));
+      ub.append(row);
+    } else if (a.mode !== 'seri') {
+      ub.textContent = 'Boşta taş yok, bütün taşların pere, çifte ya da yarım pere giriyor.';
+    }
+
+    // En çok işe yarayacak taşlar
+    const h = $('helpers');
+    h.replaceChildren();
+    const helpers = a.drawOdds ? a.drawOdds.helpers : [];
+    if (helpers.length) {
+      h.append(document.createTextNode('Gelirse en çok işine yarar:'));
+      const row = document.createElement('span');
+      row.className = 'tiles';
+      helpers.forEach(x => {
+        const el = tileEl(fromKey(x.key), okey, { small: true });
+        el.title += ' — +' + x.gain + ' ' + (x.unit || 'puan') + ', oyunda ' + x.live + ' adet';
+        row.append(el);
+      });
+      h.append(row);
+    }
+    return a;
+  }
+
+  // Kalan taşlar tablosu: her hücre bir taş; noktalar = oyunda kaç tane kaldı
+  function renderLive(st, a) {
+    const grid = $('liveGrid');
+    grid.replaceChildren();
+    if (!a || !a.live) { $('liveSummary').textContent = ''; return; }
+    const okey = st.okey;
+    const inHand = new Array(52).fill(0);
+    (st.hand || []).forEach(t => { if (t && !t.joker) inHand[t.color * 13 + t.num - 1]++; });
+    let gone = 0;
+    for (let c = 0; c < 4; c++) {
+      for (let n = 1; n <= 13; n++) {
+        const k = c * 13 + n - 1;
+        const left = a.live[k];
+        const cell = document.createElement('div');
+        cell.className = 'lc c' + c;
+        const num = document.createElement('span');
+        num.textContent = n;
+        const pips = document.createElement('span');
+        pips.className = 'pips';
+        for (let i = 0; i < left; i++) { const p = document.createElement('i'); p.className = 'pip'; pips.append(p); }
+        cell.append(num, pips);
+        if (left === 0) {
+          gone++;
+          if (!inHand[k]) cell.classList.add('gone'); // hepsi bende ise çizme
+        }
+        if (inHand[k]) cell.classList.add('mine');
+        const isOkeyVal = okey && okey.color === c && okey.num === n;
+        if (isOkeyVal) cell.classList.add('okeycell');
+        let title = COLOR_NAMES[c] + ' ' + n + ': oyunda ' + left + ' kaldı';
+        if (inHand[k]) title += ', elinde ' + inHand[k];
+        if (left) title += ' — sonraki ' + a.draws + ' çekişte gelme ihtimali ' + pct(a.tileOdds[k]);
+        if (isOkeyVal) title += ' (bu değerdeki düz taş = sahte okey)';
+        cell.title = title;
+        grid.append(cell);
+      }
+    }
+    $('liveSummary').textContent = '(' + a.unseen + ' taş görülmedi · ' + gone + ' çeşit bitti · okey ' + a.liveJokers + ' kaldı)';
+  }
+
+  // Yarım perler: hangi taş tamamlar, kaçı kaldı, gelme yüzdesi
+  function renderPartials(st, a) {
+    const list = (a && a.partialOdds) || [];
+    $('partialCard').hidden = !list.length;
+    const box = $('partials');
+    box.replaceChildren();
+    const okey = st.okey;
+    const sorted = list.slice().sort((x, y) => y.p - x.p);
+    for (const p of sorted) {
+      const row = document.createElement('div');
+      row.className = 'partial';
+      const have = document.createElement('div');
+      have.className = 'tiles';
+      p.keys.forEach(k => have.append(tileEl(fromKey(k), okey, { small: true })));
+      const arrow = document.createElement('span');
+      arrow.className = 'arrow';
+      arrow.textContent = '+';
+      const need = document.createElement('span');
+      need.className = 'need';
+      p.need.forEach((k, i) => {
+        const el = tileEl(fromKey(k), okey, { small: true });
+        el.title += ' — oyunda ' + p.needLive[i] + ' kaldı';
+        if (!p.needLive[i]) el.classList.add('out');
+        need.append(el);
+      });
+      const pc = document.createElement('span');
+      const total = p.needLive.reduce((s, x) => s + x, 0);
+      pc.className = 'pct' + (p.p ? '' : ' zero');
+      pc.textContent = p.p ? pct(p.p) : 'tükendi';
+      pc.title = total + ' taş tamamlar, ' + a.draws + ' çekişte en az birinin gelme ihtimali';
+      const bar = document.createElement('div');
+      bar.className = 'pbar';
+      const fill = document.createElement('span');
+      fill.style.width = Math.round(p.p * 100) + '%';
+      bar.append(fill);
+      row.append(have, arrow, need, pc, bar);
+      box.append(row);
+    }
+  }
+
+  function renderPairs(st, a) {
+    const box = $('pairs');
+    box.replaceChildren();
+    const cur = a && a.current;
+    const list = (cur && cur.pairList) || [];
+    const wild = (cur && cur.pairWild) || 0;
+    const target = (a && a.pairTarget) || 5;
+    const total = list.length + wild;
+    $('pairCount').textContent = '(' + total + ' / ' + target + (total >= target && !(a && a.opened) ? ' — çiftle açabilirsin' : '') + ')';
+    if (!total) { box.textContent = 'Elinde çift yok.'; return; }
+    for (const k of list) {
+      const t = fromKey(k);
+      const p = document.createElement('div');
+      p.className = 'pair' + (total >= target ? ' ready' : '');
+      p.append(tileEl(t, st.okey, { small: true }), tileEl(t, st.okey, { small: true }));
+      box.append(p);
+    }
+    if (wild > 0) {
+      const n = document.createElement('div');
+      n.className = 'note muted small';
+      n.textContent = '+' + wild + ' çift okey ile tamamlanır (okeyi bir tek taşın eşi yaparsın).';
+      box.append(n);
+    }
+  }
+
+  function renderMelds(st, a) {
+    renderPairs(st, a);
+    const box = $('melds');
+    box.replaceChildren();
+    const melds = (a && a.current && a.current.melds) || [];
+    $('meldPts').textContent = melds.length ? '(' + a.current.pts + ' puan)' : '';
+    if (!melds.length) { box.textContent = 'Henüz seri per yok.'; return; }
+    for (const m of melds) {
+      const row = document.createElement('div');
+      row.className = 'meld';
+      const tiles = document.createElement('div');
+      tiles.className = 'tiles';
+      m.cells.forEach(c => {
+        const el = tileEl({ color: c.c == null ? null : c.c, num: c.n }, null, { small: true });
+        if (c.w) { el.classList.add('wildcell'); el.title = 'Okey ile'; }
+        tiles.append(el);
+      });
+      const pts = document.createElement('span');
+      pts.className = 'pts';
+      pts.textContent = m.pts;
+      row.append(tiles, pts);
+      box.append(row);
+    }
+  }
+
+  function tileEl(t, okey, opts) {
+    const el = document.createElement('div');
+    el.className = 'tile' + (opts && opts.small ? ' small' : '');
+    if (!t) { el.classList.add('empty'); return el; }
+    let color = t.color, num = t.num;
+    if (t.joker) {
+      // Gerçek okey: sunucu "joker" olarak gönderiyor, her taşın yerine geçer
+      el.classList.add('okey');
+      if (okey) { color = okey.color; num = okey.num; }
+      el.title = 'Okey (joker)';
+    } else if (okey && color === okey.color && num === okey.num) {
+      // Okeyin değerinde normal taş = sahte okey (o değerde düz taş)
+      el.classList.add('fake');
+      el.title = 'Sahte okey (' + COLOR_NAMES[color] + ' ' + num + ' yerine)';
+    }
+    if (color != null) {
+      el.classList.add('c' + color);
+      if (!el.title) el.title = COLOR_NAMES[color] + ' ' + num;
+    }
+    el.textContent = num != null ? num : '★';
+    if (opts && opts.taken) { el.classList.add('taken'); el.title += ' (alındı)'; }
+    return el;
+  }
+
+  // Koltuğun bana göre konumu
+  function seatLabel(st, seat) {
+    if (seat === st.mySeat) return 'Sen';
+    const o = st.turnOrder;
+    if (!o || st.mySeat == null) return 'Oyuncu ' + seat;
+    const n = o.length;
+    const d = (o.indexOf(seat) - o.indexOf(st.mySeat) + n) % n;
+    if (d === n - 1) return 'Senden önceki';
+    if (d === 1) return 'Senden sonraki';
+    return 'Karşındaki';
+  }
+
+  function render(st) {
+    const has = st && (st.inRound || (st.hand && st.hand.length));
+    const fresh = st && Date.now() - (st.receivedAt || 0) < 5 * 60 * 1000;
+    $('empty').hidden = !!has;
+    $('live').hidden = !has;
+    const status = $('status');
+    status.textContent = has ? (fresh ? 'Canlı' : 'Bağlantı yok') : 'Masa bekleniyor';
+    status.className = 'status ' + (has && fresh ? 'on' : 'off');
+    if (!has) return;
+
+    const okey = st.okey;
+
+    // Gösterge, okey, ortadaki taş sayısı
+    const ind = $('indicator');
+    ind.replaceChildren(st.indicator ? tileEl(st.indicator, null) : document.createTextNode('–'));
+    const ok = $('okey');
+    ok.replaceChildren(okey ? tileEl({ joker: true }, okey) : document.createTextNode('–'));
+    $('stack').textContent = st.stackSize != null ? st.stackSize : '–';
+
+    // Sıra
+    const turn = $('turn');
+    if (st.currentPlayer != null) {
+      const mine = st.currentPlayer === st.mySeat;
+      const phase = PHASES[st.phase] || (st.phase ? st.phase.toLowerCase() : '');
+      const myPhase = MY_PHASES[st.phase] || phase;
+      turn.textContent = mine
+        ? 'Sıra sende' + (myPhase ? ' — ' + myPhase : '')
+        : 'Sıra: ' + seatLabel(st, st.currentPlayer) + (phase ? ' (' + phase + ')' : '');
+      turn.className = 'turn' + (mine ? ' me' : '');
+    } else {
+      turn.textContent = st.inRound ? 'El sürüyor' : 'El bitti';
+      turn.className = 'turn';
+    }
+
+    // Öneri ve perler
+    const advice = renderAdvice(st);
+    sendOverlay(st, advice);
+    renderMelds(st, advice);
+    renderPartials(st, advice);
+    renderLive(st, advice);
+
+    // El
+    const hand = st.hand || [];
+    $('handCount').textContent = '(' + hand.filter(Boolean).length + ' taş)';
+    const handEl = $('hand');
+    handEl.replaceChildren(...hand.map(t => tileEl(t, okey)));
+
+    // Masadaki perler (kim açtı)
+    const sets = (st.tableSets || []).filter(s => s && Array.isArray(s.tiles) && s.tiles.length);
+    $('tableCard').hidden = !sets.length;
+    const tbl = $('table');
+    tbl.replaceChildren(...sets.map(s => {
+      const row = document.createElement('div');
+      row.className = 'tset';
+      const who = document.createElement('span');
+      who.className = 'who';
+      who.textContent = typeof s.creator === 'number' && s.creator >= 0 ? seatLabel(st, s.creator) : '';
+      const tiles = document.createElement('div');
+      tiles.className = 'tiles';
+      s.tiles.forEach(t => tiles.append(tileEl(t, okey, { small: true })));
+      row.append(who, tiles);
+      return row;
+    }));
+
+    // Atılan taşlar (koltuk sırası: senden önceki en üstte)
+    const piles = $('piles');
+    piles.replaceChildren();
+    const order = (st.turnOrder || Object.keys(st.piles || {}).map(Number)).slice();
+    if (st.mySeat != null && order.includes(st.mySeat)) {
+      const i = order.indexOf(st.mySeat);
+      const rot = order.slice(i).concat(order.slice(0, i));
+      order.splice(0, order.length, ...rot.slice(1).reverse(), rot[0]);
+    }
+    let any = false;
+    for (const seat of order) {
+      const pile = (st.piles && st.piles[seat]) || [];
+      const taken = (st.takenBy && st.takenBy[seat]) || [];
+      const box = document.createElement('div');
+      box.className = 'pile';
+      const who = document.createElement('div');
+      who.className = 'who';
+      const name = document.createElement('b');
+      name.textContent = seatLabel(st, seat);
+      who.append(name, document.createTextNode(' — ' + pile.length + ' taş' + (taken.length ? ', yerden aldığı: ' + taken.length : '')));
+      const row = document.createElement('div');
+      row.className = 'tiles';
+      pile.forEach(t => row.append(tileEl(t, okey, { small: true })));
+      box.append(who, row);
+      if (taken.length) {
+        const trow = document.createElement('div');
+        trow.className = 'tiles';
+        trow.style.marginTop = '4px';
+        taken.forEach(t => trow.append(tileEl(t, okey, { small: true, taken: true })));
+        box.append(trow);
+      }
+      piles.append(box);
+      if (pile.length || taken.length) any = true;
+    }
+    if (!any) piles.textContent = 'Henüz taş atılmadı.';
+
+    // Hata ayıklama
+    const rec = $('recent');
+    rec.replaceChildren(...(st.recent || []).slice().reverse().map(r => {
+      const li = document.createElement('li');
+      const b = document.createElement('b');
+      b.textContent = r.cmd;
+      li.append(b, document.createTextNode(' ' + (r.arg || '')));
+      return li;
+    }));
+  }
+
+  let last = null;
+
+  // Oyunun üstündeki işaretler: işlek taşlar (kırmızı) ve sıra sendeyken atılacak taş (yeşil).
+  // Oyun sekmesindeki overlay.js 8 sn yeni bilgi gelmezse işaretleri kaldırır; bu yüzden
+  // panel açıkken her 2 sn'de bir son bilgiyi yeniden yolluyoruz.
+  let overlayOn = true;
+  let lastMarks = null;
+  function marksFor(st, a) {
+    const marks = { on: overlayOn, danger: [], discard: null, take: null };
+    if (!a || !st || !st.hand) return marks;
+    const dk = new Set((a.dangerTiles || []).map(d => d.tile.color * 13 + d.tile.num));
+    for (const t of st.hand) {
+      if (t && !t.joker && t.id != null && dk.has(t.color * 13 + t.num)) marks.danger.push(t.id);
+    }
+    const best = a.discards && a.discards[0];
+    if (a.isMyTurn && a.phase !== 'TAKE' && best && !best.danger && best.tile.id != null) marks.discard = best.tile.id;
+    // Sıra bende ve çekme aşamasındaysam: yerden mi alayım ortadan mı çekeyim
+    if (a.isMyTurn && a.phase === 'TAKE') marks.take = a.take && a.take.take ? 'discard' : 'bank';
+    return marks;
+  }
+  function pushOverlay() {
+    if (!lastMarks || lastMarks.tabId == null) return;
+    chrome.tabs.sendMessage(lastMarks.tabId, { type: 'overlay', marks: lastMarks.marks }).catch(() => {});
+  }
+  function sendOverlay(st, a) {
+    lastMarks = { tabId: st.tabId, marks: marksFor(st, a) };
+    pushOverlay();
+  }
+  setInterval(pushOverlay, 2000);
+
+  // Istakayı düzenle: perler/çiftler/yarım perler soldan, işe yaramayanlar sağ alt köşeye
+  let arrangeWait = null;
+  $('arrangeBtn').addEventListener('click', () => {
+    const msg = $('arrangeMsg');
+    const st = last;
+    let lay = null;
+    try { lay = st && window.OkeyEngine.rackLayout(st); } catch (e) { console.error(e); }
+    if (!lay || st.tabId == null) { msg.textContent = 'Önce bir masaya otur.'; return; }
+    $('arrangeBtn').disabled = true;
+    msg.textContent = 'Düzenleniyor…';
+    chrome.tabs.sendMessage(st.tabId, { type: 'arrange', groups: lay.groups }).catch(() => {});
+    clearTimeout(arrangeWait);
+    arrangeWait = setTimeout(() => {
+      $('arrangeBtn').disabled = false;
+      msg.textContent = 'Oyundan cevap gelmedi. Oyun sayfasını yenileyip tekrar dene.';
+    }, 2500);
+    const n = { seri: 0, cift: 0, yarim: 0 };
+    lay.kinds.forEach(k => { if (k in n) n[k]++; });
+    $('arrangeBtn').dataset.summary = [n.seri && n.seri + ' seri', n.cift && n.cift + ' çift', n.yarim && n.yarim + ' yarım per']
+      .filter(Boolean).join(', ') + (lay.rest.length ? '; ' + lay.rest.length + ' boş taş sağ alta' : '');
+  });
+  chrome.runtime.onMessage.addListener(m => {
+    if (!m || m.type !== 'arrangeResult' || !arrangeWait) return;
+    const res = m.res || {};
+    if (!res.ok && !m.hasRack) return; // ıstakası olmayan çerçeve; asıl cevabı bekle
+    clearTimeout(arrangeWait);
+    arrangeWait = null;
+    $('arrangeBtn').disabled = false;
+    $('arrangeMsg').textContent = res.ok ? 'Dizildi: ' + ($('arrangeBtn').dataset.summary || 'tamam') : res.why;
+  });
+  chrome.storage.local.get('overlayOn').then(({ overlayOn: v }) => {
+    overlayOn = v !== false;
+    $('overlayOn').checked = overlayOn;
+    if (last) render(last);
+  });
+  $('overlayOn').addEventListener('change', e => {
+    overlayOn = e.target.checked;
+    chrome.storage.local.set({ overlayOn });
+    if (lastMarks) { lastMarks.marks.on = overlayOn; pushOverlay(); }
+  });
+  // Yenile: oyun sekmesine dinleyiciyi yeniden takar (oyun sayfası yenilenmez),
+  // sonra paneli yeniden yükler. Uzantı yeniden başlatıldıktan sonra bağlantıyı geri getirir.
+  $('reload').addEventListener('click', async () => {
+    const btn = $('reload');
+    const status = $('status');
+    btn.disabled = true;
+    status.textContent = 'Bağlanıyor…';
+    status.className = 'status off';
+    let r = null;
+    try { r = await chrome.runtime.sendMessage({ type: 'reconnect' }); } catch (e) { /* yoksay */ }
+    if (r && r.tabs === 0) {
+      status.textContent = 'Oyun sekmesi bulunamadı';
+      btn.disabled = false;
+      return;
+    }
+    setTimeout(() => location.reload(), 400);
+  });
+  $('copyDebug').addEventListener('click', () => {
+    const s = last || {};
+    const dump = {
+      samples: s.samples, indicatorLog: s.indicatorLog, indicator: s.indicator, okey: s.okey,
+      tableSets: s.tableSets, openStates: s.openStates, mySeat: s.mySeat, turnOrder: s.turnOrder,
+      hand: s.hand, recent: s.recent
+    };
+    navigator.clipboard.writeText(JSON.stringify(dump)).then(
+      () => { $('copyDebug').textContent = 'Kopyalandı ✓'; setTimeout(() => { $('copyDebug').textContent = 'Hata ayıklama verisini kopyala'; }, 1500); },
+      () => { $('copyDebug').textContent = 'Kopyalanamadı'; }
+    );
+  });
+  chrome.storage.session.get('state').then(({ state }) => {
+    last = state || null;
+    render(last);
+    if (last && last.tabId != null) chrome.runtime.sendMessage({ type: 'ping', tabId: last.tabId }).catch(() => {});
+  });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'session' && changes.state) { last = changes.state.newValue; render(last); }
+  });
+  setInterval(() => render(last), 10000); // "Bağlantı yok" durumunu güncel tut
+})();

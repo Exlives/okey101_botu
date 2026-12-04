@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Okey Asistan</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <header>
+    <h1>Okey Asistan</h1>
+    <div class="head-right">
+      <label class="tog" title="İşlek taşları ve atılacak taşı oyundaki ıstakanın üstünde işaretle"><input type="checkbox" id="overlayOn"> Oyunda göster</label>
+      <span id="status" class="status off">Masa bekleniyor</span>
+      <button id="reload" type="button" class="icon-btn" title="Paneli yenile">⟳</button>
+    </div>
+  </header>
+
+  <main id="app">
+    <section id="empty" class="card">
+      <p>Altınstar'da bir 101 masasına otur. El başladığında taşların burada görünecek.</p>
+      <p class="hint">Uzantıyı yeni yüklediysen oyun sayfasını bir kez yenile.</p>
+    </section>
+
+    <div id="live" hidden>
+      <section class="card row">
+        <div class="kv">
+          <span class="k">Gösterge</span>
+          <span id="indicator"></span>
+        </div>
+        <div class="kv">
+          <span class="k">Okey</span>
+          <span id="okey"></span>
+        </div>
+        <div class="kv">
+          <span class="k">Ortada</span>
+          <span id="stack" class="big">–</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="turn" id="turn">–</div>
+      </section>
+
+      <section class="card advice" id="advice">
+        <div class="advice-main">
+          <div id="adviceTile"></div>
+          <div>
+            <div id="adviceTitle" class="advice-title">–</div>
+            <div id="adviceWhy" class="muted small"></div>
+          </div>
+        </div>
+        <div id="lastBox" class="risk last" hidden></div>
+        <div id="riskBox" class="risk" hidden></div>
+        <div id="warnBox" class="warn" hidden></div>
+        <div id="layBox" class="risk" hidden></div>
+        <div id="takeBox" class="take" hidden></div>
+        <div class="meters">
+          <div class="meter">
+            <div class="meter-top"><span id="meterLabel">Seri</span><b id="meterVal">–</b></div>
+            <div class="bar"><span id="meterBar"></span></div>
+          </div>
+          <div class="meter">
+            <div class="meter-top"><span>Çekişte işe yarar taş</span><b id="oddsVal">–</b></div>
+            <div class="bar"><span id="oddsBar"></span></div>
+          </div>
+        </div>
+        <div id="alts" class="alts"></div>
+        <div id="useless" class="muted small helpers-line"></div>
+        <div id="helpers" class="muted small"></div>
+      </section>
+
+      <section class="card">
+        <div class="arrange">
+          <button id="arrangeBtn" type="button" class="btn primary">Istakayı düzenle</button>
+          <span id="arrangeMsg" class="muted small"></span>
+        </div>
+        <h2>Seri perlerin <span id="meldPts" class="muted"></span></h2>
+        <div id="melds" class="melds"></div>
+        <h2 class="sub">Çift perlerin <span id="pairCount" class="muted"></span></h2>
+        <div id="pairs" class="pairs"></div>
+      </section>
+
+      <section class="card" id="partialCard" hidden>
+        <h2>Yarım perlerin <span class="muted">— tamamlanma ihtimali</span></h2>
+        <div id="partials" class="partials"></div>
+      </section>
+
+      <section class="card">
+        <h2>Kalan taşlar <span id="liveSummary" class="muted"></span></h2>
+        <div id="liveGrid" class="live-grid"></div>
+        <div class="legend muted small">
+          <span><i class="pip"></i><i class="pip"></i> 2 kaldı</span>
+          <span><i class="pip"></i> 1 kaldı</span>
+          <span><span class="gone-sample">7</span> bitti</span>
+          <span><span class="mine-sample">7</span> elinde</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Elin <span id="handCount" class="muted"></span></h2>
+        <div id="hand" class="tiles"></div>
+      </section>
+
+      <section class="card" id="tableCard" hidden>
+        <h2>Masadaki perler</h2>
+        <div id="table"></div>
+      </section>
+
+      <section class="card">
+        <h2>Atılan taşlar</h2>
+        <div id="piles"></div>
+      </section>
+
+      <details class="card">
+        <summary>Son mesajlar (hata ayıklama)</summary>
+        <button id="copyDebug" type="button" class="btn">Hata ayıklama verisini kopyala</button>
+        <ol id="recent" class="recent"></ol>
+      </details>
+    </div>
+  </main>
+
+  <script src="engine.js"></script>
+  <script src="panel.js"></script>
+</body>
+</html>
