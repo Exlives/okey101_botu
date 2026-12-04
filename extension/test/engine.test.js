@@ -345,6 +345,18 @@ t('okey: açmak için okey gerekiyorsa söyler', () => {
   assert.ok(a.current.pts >= 101);
   assert.ok(!a.keepOkey && a.okeyNote && a.okeyNote.kind === 'need', JSON.stringify(a.okeyNote));
 });
+t('yarım per: başka yarım pere verilen taşın diğer eşi de "işe yaramıyor" sayılmaz', () => {
+  // Ekrandaki el: gösterge kırmızı 13 → okey kırmızı 1. Kırmızı 7 mavi 7 ile grup yarım perine
+  // gidiyor ama kırmızı 6-7 de yarım per; kırmızı 6 atılmamalı, siyah 8 gerçekten boşta.
+  const ind = { id: 999, joker: false, color: 1, num: 13 };
+  const okey = { color: 1, num: 1 };
+  const r = E.advise(state('M4 M4 M7 M7 Y13 Y13 S9 K9 Y9 Y1 Y2 Y3 Y4 K10 Y10 S1 S3 S8 K6 K7 M3 M6',
+    { indicator: ind, okey }));
+  const red6 = r.discards.find(d => d.tile.color === 1 && d.tile.num === 6);
+  assert.ok(red6 && !red6.useless, 'kırmızı 6 yarım perde');
+  assert.ok(!(r.discards[0].tile.color === 1 && r.discards[0].tile.num === 6), 'kırmızı 6 önerilmemeli: ' + r.reason);
+  assert.ok(r.discards[0].useless, 'gerçekten boştaki taş önerilmeli: ' + JSON.stringify(r.discards[0].tile));
+});
 t('yerdeki taş: sadece benden önceki oyuncunun attığı taşa bakılır', () => {
   const hand = 'K5 K5 M9 M9 S13 S13 Y2 K10 K11 K12 S3 M7 Y10 S6 M1 Y8 K3 S11 M4 Y12 K7';
   const tile = { id: 500, joker: false, color: 2, num: 13 };

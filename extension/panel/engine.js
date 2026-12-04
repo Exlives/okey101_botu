@@ -185,7 +185,10 @@
       picked.push(p);
       total += p.value;
     }
-    return { value: total, list: picked };
+    // all: seçilmese de tamamlanma ihtimali olan bütün yarım perler. Bir taş başka bir yarım
+    // pere verildiği için seçilmeyen eşleşmeler (ör. kırmızı 7 gruba gitti, kırmızı 6-7 seçilmedi)
+    // kaybolmasın: o taşlar "işe yaramıyor" sayılmasın.
+    return { value: total, list: picked, all: cand.filter(p => p.p > 0) };
   }
 
   // ---------- Masadaki perlere işlenebilir mi (işlek taş = ceza) ----------
@@ -431,15 +434,16 @@
       const c = ciftUnits / ctx.pairTarget, s = seriScore / ctx.target;
       score = 100 * (ctx.wc * c + ctx.ws * s) / (ctx.wc + ctx.ws);
     } else score = seriScore;
-    return { score, pts: bm.pts, melds: bm.melds, pairs: pi.pairs, potential: pt.value, partials: pt.list, leftSum, seriScore, ciftUnits };
+    return { score, pts: bm.pts, melds: bm.melds, pairs: pi.pairs, potential: pt.value, partials: pt.list, partialsAll: pt.all, leftSum, seriScore, ciftUnits };
   }
 
   // Elin her taşının görevi: pere giriyor mu, çift mi, yarım pere mi
-  function tileRoles(counts, bm, partialList) {
+  function tileRoles(counts, bm, partialList, partialAll) {
     const roles = new Array(52).fill(null).map(() => ({ meld: 0, pair: false, partial: false }));
     for (const m of bm.melds) for (const c of m.cells) if (!c.w) roles[K(c.c, c.n)].meld++;
     for (let k = 0; k < 52; k++) if (counts[k] >= 2) roles[k].pair = true;
     for (const p of partialList) for (const k of p.keys) roles[k].partial = true;
+    for (const p of partialAll || []) for (const k of p.keys) roles[k].partial = true;
     return roles;
   }
   const isUseless = r => !r.meld && !r.pair && !r.partial;
@@ -520,7 +524,7 @@
 
     // Elin şu anki hali ve her taşın görevi
     const cur = evaluate(base.counts, base.wild, ctx);
-    const roles = tileRoles(base.counts, bm0, cur.partials);
+    const roles = tileRoles(base.counts, bm0, cur.partials, mode === 'cift' ? [] : cur.partialsAll);
     // Görevi olmayan taşı atmak her zaman önce gelsin (puan biriminde küçük bir öncelik)
     const USELESS_BONUS = 4;
 
