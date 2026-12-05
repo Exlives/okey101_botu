@@ -523,8 +523,15 @@
     const tableSets = st.tableSets && st.tableSets.some(s => s && s.tiles && s.tiles.length) ? st.tableSets : null;
 
     // Elin şu anki hali ve her taşın görevi
-    const cur = evaluate(base.counts, base.wild, ctx);
-    const roles = tileRoles(base.counts, bm0, cur.partials, mode === 'cift' ? [] : cur.partialsAll);
+    // Okey saklanacaksa (okeysiz de seriyle açabiliyorum) atma kararı okeysiz dizilime göre verilir;
+    // yoksa okeyli dizilimde başka pere giden taş (ör. sarı 9 9'lu gruba) yüzünden eşi (sarı 8)
+    // boşta sanılır, ıstakada ise okey ayrı durduğu için sarı 8-9 yarım per görünür.
+    const bmNoOkey = !opened && base.wild > 0 && mode !== 'cift' && bm0.pts >= target ? bestMelds(base.counts, base.wild - 1) : null;
+    const keepEarly = !!(bmNoOkey && bmNoOkey.pts >= target);
+    const wD = keepEarly ? base.wild - 1 : base.wild;
+    const bmD = keepEarly ? bmNoOkey : bm0;
+    const cur = evaluate(base.counts, wD, ctx);
+    const roles = tileRoles(base.counts, bmD, cur.partials, mode === 'cift' ? [] : cur.partialsAll);
     const livePartialKeys = new Set();
     for (const p of cur.partialsAll || []) if (p.p > 0) p.keys.forEach(x => livePartialKeys.add(x));
     // Görevi olmayan taşı atmak her zaman önce gelsin (puan biriminde küçük bir öncelik)
@@ -556,7 +563,7 @@
       seenKeys.add(k);
       const counts = base.counts.slice();
       counts[k]--;
-      const ev = evaluate(counts, base.wild, ctx);
+      const ev = evaluate(counts, wD, ctx);
       const n = N(k);
       const tie = opened ? 0.01 * n : 0.01 * (14 - n);
       const fit = fitsTableInfo(k, tableSets) || hintFit(k);
@@ -569,7 +576,7 @@
       const useless = isUseless(roles[k]);
       // Bitmiş peri bozma: atınca seri per puanı ya da çift sayısı düşüyorsa o taş perde demektir.
       // Hangi perler korunur: çift açtıysam çiftler, seri yolundaysam seriler, karmada ikisi.
-      const breaksSeri = mode !== 'cift' && ev.pts < bm0.pts;
+      const breaksSeri = mode !== 'cift' && ev.pts < bmD.pts;
       const breaksPair = mode !== 'seri' && ev.pairs < pi0.pairs;
       const inMeld = breaksSeri || breaksPair;
       // Seri açtıktan sonra: tamamlanma ihtimali olan yarım peri bozma. Tamamlayan taşlar oyunda
@@ -676,7 +683,7 @@
     if (!opened && !res.lastTurn) {
       try {
         const lay = rackLayout(st, {
-          preferPairs: res.preferPairs, okeyPartners: res.okeyPartners, pairTarget, mode, opened,
+          preferPairs: res.preferPairs, okeyPartners: res.okeyPartners, pairTarget, mode, opened, keepOkey: keepEarly ? 'seri' : undefined,
           current: { pairs: pi0.pairs }, live, unseen, draws
         });
         const restKeys = new Map();
@@ -756,7 +763,7 @@
       const after = best.ev;
       res.after = { pts: after.pts, pairs: after.pairs };
       // Gerekçe
-      const usedNow = bm0.melds.some(m => m.cells.some(c => !c.w && K(c.c, c.n) === best.key));
+      const usedNow = bmD.melds.some(m => m.cells.some(c => !c.w && K(c.c, c.n) === best.key));
       const inPartial = cur.partials.some(p => p.keys.includes(best.key));
       res.risk = best.opp;
       res.dangerTiles = candidates.filter(c => c.danger).map(c => ({ tile: c.tile, how: c.fit }));
@@ -769,7 +776,7 @@
         (res.lastMode === 'feed' ? 'Sonraki oyuncunun işine yarayabilecek taşı at' : 'Sonraki oyuncunun işine yaramayacak taşı at') +
         (best.opp.reasons.length ? ' (' + best.opp.reasons.join('; ') + ')' : '') + '.';
       else if (best.inMeld && !best.danger) res.reason = 'Bütün taşların perde; bunu atmak en az zarar veriyor (' +
-        (best.breaksPair ? 'bir çift bozuluyor' : 'seri per ' + bm0.pts + ' → ' + best.ev.pts + ' puan') + ').';
+        (best.breaksPair ? 'bir çift bozuluyor' : 'seri per ' + bmD.pts + ' → ' + best.ev.pts + ' puan') + ').';
       else if (opened && mode !== 'cift' && !best.danger && best.breaksPartial) res.reason = 'Boştaki bütün taşların yarım perde; tamamlanma ihtimali en düşük olan bu.';
       else if (opened && mode !== 'cift' && !best.danger && cur.partials.some(p => p.p === 0 && p.keys.includes(best.key)))
         res.reason = 'Seri olma ihtimali yok: tamamlayacak taşlar oyunda kalmadı.';
