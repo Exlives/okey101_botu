@@ -131,7 +131,7 @@ main { padding: 10px; display: grid; gap: 10px; }
 .risk.last { outline: 2px solid var(--warn); }
 .risk.finish { outline: 2px solid var(--accent); }
 .risk.finish.now { background: var(--accent); color: #fff; }
-.risk.finish .tiles { display: inline-flex; }
+.risk.finish .tiles { display: inline-flex; align-items: flex-start; }
 .risk.open { outline: 2px solid var(--accent); }
 .risk.open b { color: var(--accent); }
 .laybtn { margin: 0 0 0 auto; padding: 4px 14px; }

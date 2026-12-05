@@ -53,7 +53,7 @@
         b.textContent = 'Sonraki çekişte bitme ihtimali: %' + Math.round(f.pNext * 100);
         const row = document.createElement('span');
         row.className = 'tiles';
-        (f.keys || []).slice(0, 8).forEach(k => row.append(tileEl(fromKey(k), okey, { small: true })));
+        (f.keys || []).slice(0, 8).forEach(k => { const ft = fromKey(k); row.append(withLeft(tileEl(ft, okey, { small: true }), ft, a)); });
         t.textContent = (f.keys || []).length ? 'Biri gelirse bitersin:' : '';
         fb.replaceChildren(b, t, row);
       } else {
