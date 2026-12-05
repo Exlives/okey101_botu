@@ -135,6 +135,7 @@
     const pairsOk = a.mode !== 'seri' && a.current.pairs >= a.pairTarget;
     const seriOk = a.mode !== 'cift' && a.current.pts >= a.target;
     const canOpen = !a.opened && (pairsOk || seriOk);
+    lb.className = 'risk' + (canOpen ? ' open' : '');
     if (canOpen) {
       lb.hidden = false;
       const b = document.createElement('b');

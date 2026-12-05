@@ -132,6 +132,8 @@ main { padding: 10px; display: grid; gap: 10px; }
 .risk.finish { outline: 2px solid var(--accent); }
 .risk.finish.now { background: var(--accent); color: #fff; }
 .risk.finish .tiles { display: inline-flex; }
+.risk.open { outline: 2px solid var(--accent); }
+.risk.open b { color: var(--accent); }
 .risk.okeynote { outline: 2px dashed var(--accent); }
 .risk.okeynote.need { outline-color: var(--warn); }
 .pile .prof { font-size: 11px; color: var(--muted); margin: -2px 0 4px; }
