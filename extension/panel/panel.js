@@ -635,6 +635,7 @@
     if (a.isMyTurn && a.phase !== 'TAKE' && a.finish && a.finish.okeyLast && a.finish.lastTileId != null) marks.discard = a.finish.lastTileId;
     else if (a.isMyTurn && a.phase !== 'TAKE' && best && (!best.danger || best.finishLast) && best.tile.id != null) marks.discard = best.tile.id;
     // Bitebiliyorsam ve perler henüz açılmadıysa Space ile atma: önce Aç / İşle
+    try { marks.lay = enterLay(st, a); } catch (e) { marks.lay = null; }
     marks.holdDiscard = !!(a.finish && a.finish.canFinishNow && (st.hand || []).filter(Boolean).length > 1);
     // Sıra bende ve çekme aşamasındaysam: yerden mi alayım ortadan mı çekeyim
     if (a.isMyTurn && a.phase === 'TAKE') marks.take = a.take && a.take.take ? 'discard' : 'bank';
@@ -667,18 +668,34 @@
   // Açılacak perler: seriyle açabiliyorsam seriler (çift ile karışık açılamaz), değilse çiftler.
   // Açtıktan sonra elde yeni per oluştuysa onlar da açılır (seri açtıysam seri, çift açtıysam çift).
   function setsToLay(st, a) { return window.OkeyEngine.layPlan(st, a).groups; }
-  function doLay(st, a, open) {
-    const msg = $('layMsg');
-    if (layWait || !st || st.tabId == null) return;
+  // Aç / İşle isteği: açılacak perler, elde tutulacak (atılacak) taş, önce işlenecek (yerden alınan) taşlar
+  function layRequest(st, a, open) {
     let sets = [];
     try { sets = open || a.opened ? setsToLay(st, a) : []; } catch (e) { console.error(e); }
-    if (open && !sets.length) { msg.hidden = false; msg.textContent = 'Açılacak per bulunamadı.'; return; }
-    msg.hidden = false;
-    msg.textContent = open ? 'Açılıyor…' : 'İşleniyor…';
-    // Atman önerilen taş işlenmesin: elde o kalsın (yerden aldığın taş işlenir)
     const d0 = a && a.discards && a.discards[0];
     const keep = d0 && d0.tile && (!d0.danger || d0.finishLast) ? d0.tile.id : null;
     const first = ((st.takenBy && st.mySeat != null && st.takenBy[st.mySeat]) || []).filter(Boolean).map(t => t.id);
+    return { sets, keep, first };
+  }
+  // Enter ile Aç / İşle: panel o an Aç ya da İşle butonu gösterecekse isteği oyuna önceden gönder
+  function enterLay(st, a) {
+    if (!a || !canLayNow(a)) return null;
+    const pairsOk = a.mode !== 'seri' && a.current.pairs >= a.pairTarget;
+    const seriOk = a.mode !== 'cift' && a.current.pts >= a.target;
+    if (!a.opened) return pairsOk || seriOk ? layRequest(st, a, true) : null;
+    const req = layRequest(st, a, false);
+    const inG = new Set([].concat(...req.sets));
+    const work = (a.layable || []).some(d => !inG.has(d.tile.id) && d.tile.id !== req.keep);
+    return req.sets.length || work ? req : null;
+  }
+  function doLay(st, a, open) {
+    const msg = $('layMsg');
+    if (layWait || !st || st.tabId == null) return;
+    // Atman önerilen taş işlenmesin: elde o kalsın (yerden aldığın taş işlenir)
+    const { sets, keep, first } = layRequest(st, a, open);
+    if (open && !sets.length) { msg.hidden = false; msg.textContent = 'Açılacak per bulunamadı.'; return; }
+    msg.hidden = false;
+    msg.textContent = open ? 'Açılıyor…' : 'İşleniyor…';
     chrome.tabs.sendMessage(st.tabId, { type: 'lay', sets, work: true, keep, first }).catch(() => {});
     layWait = setTimeout(() => {
       layWait = null;
@@ -688,7 +705,7 @@
     if (last) render(last);
   }
   chrome.runtime.onMessage.addListener(m => {
-    if (!m || m.type !== 'layResult' || !layWait) return;
+    if (!m || m.type !== 'layResult' || (!layWait && !(m.res && m.res.key))) return;
     const res = m.res || {};
     if (!res.ok && !m.hasRack) return;
     clearTimeout(layWait);

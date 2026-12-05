@@ -354,13 +354,33 @@
   // Taşı çektikten sonra Space: panelin AT dediği taşı at (oyunun discard(taş, hata, tamam) fonksiyonu).
   let takingAt = 0, discardingAt = 0;
   function onKey(e) {
-    if (stopped || e.code !== 'Space' || e.repeat || !marks.space) return;
+    const enter = e.code === 'Enter' || e.code === 'NumpadEnter';
+    if (stopped || (e.code !== 'Space' && !enter) || e.repeat || !marks.space) return;
     const tg = e.target;
     if (tg && (tg.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName || ''))) return; // sohbet yazarken dokunma
     if (Date.now() - marks.ts >= 8000) return; // panel kapalı / eski öneri
     const r = findRack();
     const m = r && r.okeyModel;
     if (!m) return;
+    // Enter: panelin Aç / İşle butonunun yaptığını yap (perleri aç, sonra işle)
+    if (enter) {
+      if (!marks.lay || laying || !m.isMyTurn || m.turnPhase === 'TAKE') return;
+      e.preventDefault();
+      e.stopPropagation();
+      const req = marks.lay;
+      marks.lay = null; // aynı isteği iki kez gönderme; panel yeni durumu yollayınca yenilenir
+      laying = true;
+      lay(req.sets, true, req.keep, req.first)
+        .catch(err => ({ ok: false, why: 'Hata: ' + (err && err.message) }))
+        .then(res => {
+          laying = false;
+          try {
+            const o = location.origin;
+            window.postMessage({ __okeyLayResult: 1, res: Object.assign({}, res, { key: true }), hasRack: true }, o && o !== 'null' ? o : '*');
+          } catch (x) { /* yoksay */ }
+        });
+      return;
+    }
     if (marks.take && typeof m.takeTile === 'function' && m.allowedToTake) {
       e.preventDefault();
       e.stopPropagation();
@@ -390,7 +410,7 @@
   window.addEventListener('keydown', onKey, true);
   try {
     window.__okeyOverlayCtl = {
-      version: 8,
+      version: 9,
       take: () => ({ rack, lastItem, marks }),
       stop: () => {
         stopped = true;
@@ -427,6 +447,7 @@
       take: d.take === 'bank' || d.take === 'discard' ? d.take : null,
       space: !!d.space,
       holdDiscard: !!d.holdDiscard,
+      lay: d.lay && Array.isArray(d.lay.sets) ? d.lay : null,
       ts: Date.now()
     };
   }
