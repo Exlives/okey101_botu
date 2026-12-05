@@ -482,6 +482,59 @@ t('kendi kendine oynatma: yerden alınan taş sadece okeyle pere giriyorsa okey 
   const p = E.layPlan(st);
   assert.ok(p.groups.some(g => g.includes(900)), 'yerden alınan kırmızı 8 açılmalı: ' + JSON.stringify(p));
 });
+t('kendi kendine oynatma: çift açmışken elde taş + okey kaldıysa bitebilirsin denmez (atacak taş yok)', () => {
+  const tbl = [{ id: 1, tiles: T('Y4 Y4') }, { id: 2, tiles: T('K7 K7') }];
+  const r = E.advise(state('Y5 J', { openStates: { 0: 'pairs' }, tableSets: tbl, tableTiles: tbl.flatMap(x => x.tiles) }));
+  assert.ok(r.finish && !r.finish.canFinishNow, JSON.stringify(r.finish));
+  assert.ok(!r.reason.startsWith('Bitebilirsin'), r.reason);
+});
+t('kendi kendine oynatma: çift için yerden alınan taş seri açılışa girmiyorsa Aç çiftle açar', () => {
+  // seriyle 101 var ama yerden alınan S2 sadece 5. çifti yapıyor
+  const s2 = { id: 900, joker: false, color: 0, num: 2 };
+  const st = state('S11 S12 S13 K11 K12 K13 M11 M12 M13 Y9 Y10 Y11 S2 K6 K6 M8 M8 Y1 Y1 M3 M3', {});
+  st.hand.push(s2);
+  st.takenBy = { 0: [s2] };
+  const a = E.advise(st);
+  assert.ok(a.current.pts >= 101 && a.current.pairs >= 5, JSON.stringify(a.current));
+  const p = E.layPlan(st, a);
+  assert.strictEqual(p.kind, 'cift');
+  assert.ok(p.groups.some(g => g.includes(900)), JSON.stringify(p));
+});
+t('kendi kendine oynatma: çift açmışken elde sadece okey varsa yerden taş alınmaz (atacak taş kalmaz)', () => {
+  const tbl = [{ id: 1, tiles: T('S8 S8') }, { id: 2, tiles: T('K6 K6') }];
+  const m11 = { id: 900, joker: false, color: 2, num: 11 };
+  const r = E.advise(state('J', { openStates: { 0: 'pairs' }, tableSets: tbl, tableTiles: tbl.flatMap(x => x.tiles), currentPlayer: 0, phase: 'TAKE',
+    lastDiscard: { player: 3, tile: m11 } }));
+  assert.ok(r.take && !r.take.take, JSON.stringify(r.take));
+});
+t('kendi kendine oynatma: hepsi işleniyorsa son atılacak taş yerden alınan taş olmaz', () => {
+  const tbl = [{ id: 1, tiles: T('S5 S6 S7 S8') }, { id: 2, tiles: T('K6 K7 K8') }];
+  const st = state('K5 S4 S3', { openStates: { 0: 'normal' }, tableSets: tbl, tableTiles: tbl.flatMap(x => x.tiles) });
+  st.takenBy = { 0: [st.hand[2]] };
+  const r = E.advise(st);
+  assert.ok(r.finish.canFinishNow, JSON.stringify(r.finish));
+  assert.notStrictEqual(r.discards[0].tile.id, st.hand[2].id, JSON.stringify(r.discards[0]));
+});
+t('kendi kendine oynatma: per açınca kalan taş masaya işlenecekse atacak taş bırakılır', () => {
+  const tbl = [{ id: 1, tiles: T('M2 M3 M4 M5') }, { id: 2, tiles: T('K1 K2 K3') }];
+  const st = state('M8 K8 J M1', { openStates: { 0: 'normal' }, tableSets: tbl, tableTiles: tbl.flatMap(x => x.tiles) });
+  st.takenBy = { 0: [st.hand[3]] };
+  const a = E.advise(st);
+  const p = E.layPlan(st, a);
+  const laid = [].concat(...p.groups);
+  assert.ok(laid.length <= 2, JSON.stringify(p)); // K8-M8-okey açılırsa M1 işlenemez, atılmak zorunda kalır
+});
+t('kendi kendine oynatma: bitişte yerden alınan taş perle açılır, başka taş atılır', () => {
+  const tbl = [{ id: 1, tiles: T('K3 M3 Y3 S3') }, { id: 2, tiles: T('M4 M5 M6') }];
+  const st = state('M1 M2 J K2', { openStates: { 0: 'normal' }, tableSets: tbl, tableTiles: tbl.flatMap(x => x.tiles) });
+  const k2 = st.hand[3];
+  st.takenBy = { 0: [k2] };
+  const a = E.advise(st);
+  assert.ok(a.finish.canFinishNow, JSON.stringify(a.finish));
+  assert.notStrictEqual(a.discards[0].tile.id, k2.id);
+  const p = E.layPlan(st, a);
+  assert.ok(p.groups.some(g => g.includes(k2.id)), JSON.stringify(p));
+});
 t('yerdeki taş: sadece benden önceki oyuncunun attığı taşa bakılır', () => {
   const hand = 'K5 K5 M9 M9 S13 S13 Y2 K10 K11 K12 S3 M7 Y10 S6 M1 Y8 K3 S11 M4 Y12 K7';
   const tile = { id: 500, joker: false, color: 2, num: 13 };

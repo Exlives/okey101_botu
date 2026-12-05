@@ -161,14 +161,15 @@ function applySets(g, seat, tilesets, kind) {
 }
 
 // İşle: açmış oyuncu gerçek kurala göre işlenebilen taşları koyar (okey hariç, en az 1 taş kalsın)
-function workTiles(g, seat) {
+function workTiles(g, seat, keep, first) {
   let n = 0;
   for (let guard = 0; guard < 30; guard++) {
     const hand = g.hands[seat];
     if (hand.length <= 1) break;
     let did = false;
-    for (const t of hand) {
-      if (t.joker) continue;
+    const ord = hand.filter(t => (first || []).includes(t.id)).concat(hand.filter(t => !(first || []).includes(t.id)));
+    for (const t of ord) {
+      if (t.joker || t.id === keep) continue;
       const f = realFit(t, g.tableSets);
       if (!f) continue;
       removeIds(hand, [t.id]);
@@ -215,6 +216,7 @@ function turnTake(g) {
 function turnDiscard(g) {
   const seat = g.cur;
   let st = view(g, seat);
+  g.before = { hand: g.hands[seat].map(nm).join(' '), table: g.tableSets.map(s => s.tiles.map(nm).join('')).join(' '), opened: g.openStates[seat] };
   let a;
   const t0 = Date.now();
   try { a = E.advise(st); } catch (e) { issue('advise hata (DISCARD)', g, seat, e.stack.split('\n').slice(0, 3).join(' | ')); return endTurnRandom(g); }
@@ -245,11 +247,11 @@ function turnDiscard(g) {
       else if (g.hands[seat].length - [].concat(...groups).length >= 1) applySets(g, seat, r.tilesets, kind);
     }
   }
-  if (g.openStates[seat] !== 'not-opened') workTiles(g, seat);
+  if (g.openStates[seat] !== 'not-opened') workTiles(g, seat, a.discards && a.discards[0] && (!a.discards[0].danger || a.discards[0].finishLast) ? a.discards[0].tile.id : null, g.took ? [g.took.tile.id] : []);
 
   // Yerden aldıysa kullanmış olmalı (101 kuralı)
   if (g.took && g.hands[seat].some(t => t.id === g.took.tile.id)) {
-    issue('yerden aldı ama kullanamadı', g, seat, nm(g.took.tile) + ' — sebep: ' + g.took.why);
+    issue('yerden aldı ama kullanamadı', g, seat, nm(g.took.tile) + ' — sebep: ' + g.took.why, { before: g.before });
   }
 
   // 2) Atılacak taş + kontroller
@@ -275,7 +277,7 @@ function turnDiscard(g) {
   // işlek önerme
   if (realFit(best.tile, g.tableSets)) {
     const alt = hand.some(t => !t.joker && !realFit(t, g.tableSets));
-    if (alt) issue('işlek taş önerdi (başka seçenek varken)', g, seat, nm(best.tile));
+    if (alt && !best.finishLast) issue('işlek taş önerdi (başka seçenek varken)', g, seat, nm(best.tile));
   }
   // ıstaka dizilimiyle tutarlılık (açmadan önce)
   let lay = null;
@@ -289,7 +291,7 @@ function turnDiscard(g) {
     if (!isOpened && !a.lastTurn && k !== 'boş' && restOk.length) {
       issue('boş taş varken ' + k + ' taşı önerdi', g, seat, nm(best.tile) + ' (' + k + '), boşta: ' + restOk.map(id => nm(hand.find(x => x.id === id))).join(' '), { reason: a.reason });
     }
-    if (best.useless && !a.lastTurn && k !== 'boş' && k !== 'okey') issue('"işine yaramıyor" dedi ama ıstakada ' + k, g, seat, nm(best.tile), { reason: a.reason });
+    if (best.useless && /İşine yaramıyor/.test(a.reason || '') && !a.lastTurn && k !== 'boş' && k !== 'okey') issue('"işine yaramıyor" dedi ama ıstakada ' + k, g, seat, nm(best.tile), { reason: a.reason });
   }
   // gerekçe ile kendi bayrakları
   if (/İşine yaramıyor/.test(a.reason || '') && !best.useless) issue('gerekçe "işine yaramıyor" ama taş boş değil', g, seat, nm(best.tile), { reason: a.reason });

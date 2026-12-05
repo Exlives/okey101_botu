@@ -567,7 +567,10 @@
     // Atılacak taş: elde 22 taş varken (ya da sırası değilken bile 21'den önizleme)
     const candidates = [];
     const seenKeys = new Set();
-    for (const t of hand) {
+    // Aynı taştan iki tane varsa yerden aldığım kopyayı atma önerisine koyma (o el açılmalı)
+    const takenIds = new Set(((st.takenBy && st.mySeat != null && st.takenBy[st.mySeat]) || []).filter(Boolean).map(t => t.id));
+    const handOrd = hand.filter(t => !takenIds.has(t.id)).concat(hand.filter(t => takenIds.has(t.id)));
+    for (const t of handOrd) {
       const k = keyOf(t, okey);
       if (k === -1 || k == null) continue; // okey atılmaz
       if (seenKeys.has(k)) continue;
@@ -633,11 +636,29 @@
     if (opened) {
       const fctx = { tableSets, mode, hintKeys, live, unseen, liveJokers };
       const fin0 = finishInfo(base.counts, base.wild, tableSets, mode, hintKeys);
+      // Kalan 0 ise bütün taşlar yerleşiyor ama atacak taş lazım: bir taşı çıkarınca
+      // geri kalanı yine tamamen yerleşmeli (çiftte bir çifti bozmak bitirmez).
+      let zeroLast = null, zeroOk = false;
+      const takenOnly = k => { let n = 0; for (const t of hand) if (takenIds.has(t.id) && keyOf(t, okey) === k) n++; return n > 0 && base.counts[k] <= n; };
+      const leftTaken = holding && fin0.remaining === 1 && fin0.left.length === 1 && takenOnly(fin0.left[0]);
+      if (holding && (fin0.remaining === 0 || leftTaken)) {
+        // Yerden aldığım taş son taş olamaz (o el masaya gitmeli); iki tane varsa olur
+        const takenKeys = new Map();
+        for (const t of hand) if (takenIds.has(t.id)) { const tk = keyOf(t, okey); if (tk >= 0) takenKeys.set(tk, (takenKeys.get(tk) || 0) + 1); }
+        // Önce masaya işlenmeyen bir taşı son taş yap; yoksa işlek olanı (el bittiği için ceza yok)
+        for (const pass of [0, 1]) for (let k = 0; k < 52 && !zeroOk; k++) {
+          if (!base.counts[k] || base.counts[k] <= (takenKeys.get(k) || 0)) continue;
+          if (pass === 0 && (fitsTable(k, tableSets) || hintKeys.get(k) > 0)) continue;
+          const cc = base.counts.slice(); cc[k]--;
+          if (finishInfo(cc, base.wild, tableSets, mode, hintKeys).remaining === 0) { zeroOk = true; zeroLast = k; }
+        }
+        if (!zeroOk && base.wild > 0 && finishInfo(base.counts, base.wild - 1, tableSets, mode, hintKeys).remaining === 0) { zeroOk = true; zeroLast = -1; }
+      }
       res.finish = {
         remaining: fin0.remaining,
-        need: Math.max(0, fin0.remaining - (holding ? 1 : 0)),
-        canFinishNow: holding && fin0.remaining <= 1,
-        okeyLast: holding && fin0.remaining === 1 && fin0.left.length === 0,
+        need: Math.max(0, fin0.remaining - (holding ? 1 : 0)) + (holding && fin0.remaining === 0 && !zeroOk ? 1 : 0),
+        canFinishNow: holding && ((fin0.remaining === 1 && !leftTaken) || zeroOk),
+        okeyLast: holding && ((fin0.remaining === 1 && fin0.left.length === 0) || zeroLast === -1),
         pNext: 0
       };
       if (res.finish.okeyLast) { const j = hand.find(t => t.joker); res.finish.lastTileId = j ? j.id : null; }
@@ -649,8 +670,11 @@
       } else if (res.finish.canFinishNow) {
         res.finish.minDraws = 0;
         // Son taş olarak elde boşta kalanı at (hepsi yerleşiyorsa en yüksek puanlıyı)
-        const lastKey = fin0.left[0];
-        for (const c of candidates) if (!c.danger && (lastKey == null || c.key === lastKey)) c.score += 500 + (lastKey == null ? N(c.key) : 0);
+        const lastKey = fin0.remaining === 1 && !leftTaken ? fin0.left[0] : (zeroLast >= 0 ? zeroLast : undefined);
+        for (const c of candidates) {
+          if (c.key === zeroLast && zeroLast >= 0) { c.score += 1500; c.finishLast = true; }
+          else if (!c.danger && (lastKey == null || c.key === lastKey)) c.score += 500 + (lastKey == null ? N(c.key) : 0);
+        }
       } else if (fin0.remaining <= 4) {
         for (const c of candidates) {
           if (c.danger) continue;
@@ -800,7 +824,7 @@
       res.dangerTiles = candidates.filter(c => c.danger).map(c => ({ tile: c.tile, how: c.fit }));
       res.dangerCount = res.dangerTiles.length;
       if (best.okeyOnly) res.reason = 'Elinde sadece okey kaldı: okeyi at, okeyle bitersin.';
-      else if (res.finish && res.finish.canFinishNow && !best.danger) res.reason = res.finish.okeyLast
+      else if (res.finish && res.finish.canFinishNow && (!best.danger || best.finishLast)) res.reason = res.finish.okeyLast
         ? 'Bitebilirsin! Perlerini aç, son taş olarak okeyi at (okeyle bitmek rakiplere iki kat ceza yazar).'
         : 'Bitebilirsin! Perlerini aç, masaya işleyebileceklerini işle, son taş olarak bunu at.';
       else if (res.finish && best.finishP > 0 && !best.danger) res.reason = 'Bunu atarsan sonraki çekişte bitme ihtimalin %' + Math.round(best.finishP * 100) + '.';
@@ -879,9 +903,12 @@
         else if (opened && canFinishWithTaken(counts, w, k)) {
           take = true; why = 'Bu taşla bitebilirsin!';
         }
-        else if (opened && mode === 'cift' && pi.pairs > pi0.pairs) {
+        // Yeni çifti açınca elde atacak taş kalmalı
+        else if (opened && mode === 'cift' && pi.pairs > pi0.pairs && hand.length >= 2) {
           take = true;
-          why = k === -1 ? 'Okey: bir tek taşının eşi olur, yeni çift.' : 'Elindeki tek ' + ['siyah', 'kırmızı', 'mavi', 'sarı'][C(k)] + ' ' + N(k) + ' ile çift olur.';
+          why = k === -1 ? 'Okey: bir tek taşının eşi olur, yeni çift.'
+            : base.counts[k] > 0 ? 'Elindeki tek ' + ['siyah', 'kırmızı', 'mavi', 'sarı'][C(k)] + ' ' + N(k) + ' ile çift olur.'
+            : 'Okeyinle çift olur.';
         }
         else if (opened && mode !== 'cift' && usesTop && bm.pts > bm0.pts &&
           bm.melds.reduce((n, m) => n + m.cells.length, 0) < hand.length + 1) { take = true; why = 'Perine giriyor (+' + (bm.pts - bm0.pts) + ' puan).'; }
@@ -1029,8 +1056,8 @@
     a = a || advise(st);
     if (!a) return { kind: null, groups: [] };
     const seriOk = a.mode !== 'cift' && a.current.pts >= a.target;
-    const useSeri = a.opened ? a.mode !== 'cift' : seriOk;
-    const kind = useSeri ? 'seri' : 'cift';
+    let useSeri = a.opened ? a.mode !== 'cift' : seriOk;
+    let kind = useSeri ? 'seri' : 'cift';
     let keepOkey = a.keepOkey;
     const pick = h => {
       const lay = rackLayout(Object.assign({}, st, { hand: h }), Object.assign({}, a, { preferPairs: !useSeri, keepOkey }));
@@ -1040,10 +1067,27 @@
     let groups = pick(hand);
     // Yerden aldığım taş bu el açılmalı: okeysiz açılmıyorsa okeyi saklamaktan vazgeç
     const takenNow = ((st.takenBy && st.mySeat != null && st.takenBy[st.mySeat]) || []).filter(t => t && hand.some(h => h.id === t.id));
-    if (keepOkey && takenNow.some(t => !groups.some(g => g.includes(t.id)))) { keepOkey = undefined; groups = pick(hand); }
+    const missing = () => takenNow.some(t => !groups.some(g => g.includes(t.id)));
+    if (keepOkey && missing()) { keepOkey = undefined; groups = pick(hand); }
+    // Yerden aldığım taş hâlâ dışarıdaysa atılacak taşı ayırıp yeniden diz (başka bir perle açılabilir)
+    const d0 = a.discards && a.discards[0] && a.discards[0].tile;
+    if (missing() && d0 && !takenNow.some(t => t.id === d0.id)) {
+      const g2 = pick(hand.filter(t => t.id !== d0.id));
+      if (takenNow.every(t => g2.some(g => g.includes(t.id)))) groups = g2;
+    }
+    // Taşı çift için aldıysam ve seri açılışa girmiyorsa çiftle aç
+    if (!a.opened && useSeri && missing() && a.mode !== 'seri' && a.current.pairs >= a.pairTarget) {
+      useSeri = false; kind = 'cift'; groups = pick(hand);
+    }
     // Bütün el açılıyorsa atılacak taşı dışarıda bırak (bitişte son taş); elde taş kalıyorsa
     // dokunma: atılacak taş açmadan önce seçildiği için bir peri bozabilir.
-    if (groups.reduce((n, g) => n + g.length, 0) >= hand.length) {
+    // Perlerin dışında kalanların hepsi masaya işlenecekse de elde atacak taş kalmaz
+    const fitKeys = new Set((a.layable || []).map(l => l.tile.color * 13 + l.tile.num));
+    const inG = new Set([].concat(...groups));
+    const rest = hand.filter(t => !inG.has(t.id));
+    const restKeys = rest.map(t => t.color * 13 + t.num);
+    const restWorks = rest.length > 0 && new Set(restKeys).size === rest.length && rest.every(t => !t.joker && fitKeys.has(t.color * 13 + t.num));
+    if (groups.length && (restWorks || groups.reduce((n, g) => n + g.length, 0) >= hand.length)) {
       const d = a.discards && a.discards[0] ? a.discards[0].tile.id : null;
       groups = d == null ? [] : pick(hand.filter(t => t.id !== d));
     }

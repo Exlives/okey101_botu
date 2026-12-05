@@ -566,8 +566,10 @@
       if (t && !t.joker && t.id != null && dk.has(t.color * 13 + t.num)) marks.danger.push(t.id);
     }
     const best = a.discards && a.discards[0];
+    // Bitişte son taş işlek olsa da atılır: üstünde İŞLEK yerine AT yazsın
+    if (best && best.finishLast) marks.danger = marks.danger.filter(id => id !== best.tile.id);
     if (a.isMyTurn && a.phase !== 'TAKE' && a.finish && a.finish.okeyLast && a.finish.lastTileId != null) marks.discard = a.finish.lastTileId;
-    else if (a.isMyTurn && a.phase !== 'TAKE' && best && !best.danger && best.tile.id != null) marks.discard = best.tile.id;
+    else if (a.isMyTurn && a.phase !== 'TAKE' && best && (!best.danger || best.finishLast) && best.tile.id != null) marks.discard = best.tile.id;
     // Sıra bende ve çekme aşamasındaysam: yerden mi alayım ortadan mı çekeyim
     if (a.isMyTurn && a.phase === 'TAKE') marks.take = a.take && a.take.take ? 'discard' : 'bank';
     return marks;
@@ -607,7 +609,11 @@
     if (open && !sets.length) { msg.hidden = false; msg.textContent = 'Açılacak per bulunamadı.'; return; }
     msg.hidden = false;
     msg.textContent = open ? 'Açılıyor…' : 'İşleniyor…';
-    chrome.tabs.sendMessage(st.tabId, { type: 'lay', sets, work: true }).catch(() => {});
+    // Atman önerilen taş işlenmesin: elde o kalsın (yerden aldığın taş işlenir)
+    const d0 = a && a.discards && a.discards[0];
+    const keep = d0 && d0.tile && (!d0.danger || d0.finishLast) ? d0.tile.id : null;
+    const first = ((st.takenBy && st.mySeat != null && st.takenBy[st.mySeat]) || []).filter(Boolean).map(t => t.id);
+    chrome.tabs.sendMessage(st.tabId, { type: 'lay', sets, work: true, keep, first }).catch(() => {});
     layWait = setTimeout(() => {
       layWait = null;
       msg.textContent = 'Oyundan cevap gelmedi. Oyun sayfasını yenileyip tekrar dene.';

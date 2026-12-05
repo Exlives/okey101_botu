@@ -59,7 +59,7 @@
         if (msg.type === 'ping') post({ __okeyAsistanPing: 1 });
         else if (msg.type === 'overlay') post({ __okeyOverlay: 1, marks: msg.marks });
         else if (msg.type === 'arrange') post({ __okeyArrange: 1, groups: msg.groups });
-        else if (msg.type === 'lay') post({ __okeyLay: 1, sets: msg.sets, work: !!msg.work });
+        else if (msg.type === 'lay') post({ __okeyLay: 1, sets: msg.sets, work: !!msg.work, keep: msg.keep == null ? null : msg.keep, first: Array.isArray(msg.first) ? msg.first : [] });
       } catch (err) { /* yoksay */ }
     });
   } catch (e) { /* bağlam geçersiz */ }

@@ -263,7 +263,8 @@
     return (m.tableSets || []).find(s => s && s.id === id) || null;
   }
 
-  async function lay(sets, work) {
+  async function lay(sets, work, keep, first) {
+    const firstSet = new Set((first || []).map(String));
     const r = findRack();
     const m = r && r.okeyModel;
     if (!m || typeof m.addTableSets !== 'function') return { ok: false, why: 'Oyunun açma fonksiyonu bulunamadı. Oyun sayfasını yenileyip tekrar dene.' };
@@ -292,8 +293,10 @@
         const hints = m.okeyActionHints && m.okeyActionHints.hintsForTiles;
         if (!(hints instanceof Map) || !hints.size) break;
         let act = null;
-        for (const [tid, list] of hints) {
-          if (failed.has(tid) || !have.has(tid)) continue;
+        // Yerden aldığın taş önce işlensin (aynı taştan iki tane varsa o kopya masaya gitsin)
+        const entries = [...hints].sort((x, y) => (firstSet.has(String(y[0])) ? 1 : 0) - (firstSet.has(String(x[0])) ? 1 : 0));
+        for (const [tid, list] of entries) {
+          if (failed.has(tid) || !have.has(tid) || (keep != null && String(tid) === String(keep))) continue;
           const tile = tileOf(m, tid);
           if (!tile || isJokerTile(tile)) continue;
           for (const h of list || []) {
@@ -331,7 +334,7 @@
     if (laying) res = { ok: false, why: 'Önceki işlem sürüyor.' };
     else {
       laying = true;
-      try { res = await lay(e.data.sets, !!e.data.work); } catch (err) { res = { ok: false, why: 'Hata: ' + (err && err.message) }; }
+      try { res = await lay(e.data.sets, !!e.data.work, e.data.keep, e.data.first); } catch (err) { res = { ok: false, why: 'Hata: ' + (err && err.message) }; }
       laying = false;
     }
     if (res.ok || findRack() || window === window.top) {
@@ -347,7 +350,7 @@
   window.addEventListener('message', onLay);
   try {
     window.__okeyOverlayCtl = {
-      version: 4,
+      version: 5,
       take: () => ({ rack, lastItem, marks }),
       stop: () => {
         stopped = true;
