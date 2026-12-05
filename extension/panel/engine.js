@@ -763,7 +763,9 @@
     if (res.lastTurn) {
       const sign = res.lastMode === 'feed' ? 1 : -1;
       for (const c of candidates) {
-        c.score = sign * c.opp.risk * 100 + 0.01 * N(c.key) - (c.danger ? 1000 : 0);
+        // Perdeki / çiftteki taş atılmaz: rakip yerden alırsa ortadaki taş azalmaz, sıra bana
+        // yine gelir ve açma ihtimalim doğabilir. Önce boştaki taşlar arasından seçilir.
+        c.score = sign * c.opp.risk * 100 + 0.01 * N(c.key) - (c.danger ? 1000 : 0) - (c.inMeld ? 500 : 0) - (c.breaksPartial ? 60 : 0);
       }
     }
     // Bitiş (açtıktan sonra): elimde nereye de gitmeyen kaç taş var, bir çekişte bitebilir miyim.
@@ -964,8 +966,9 @@
         ? 'Bitebilirsin! Perlerini aç, son taş olarak okeyi at (okeyle bitmek rakiplere iki kat ceza yazar).'
         : 'Bitebilirsin! Perlerini aç, masaya işleyebileceklerini işle, son taş olarak bunu at.';
       else if (res.finish && best.finishP > 0 && !best.danger) res.reason = 'Bunu atarsan sonraki çekişte bitme ihtimalin %' + Math.round(best.finishP * 100) + '.';
-      else if (res.lastTurn && !best.danger) res.reason = 'Son el: ortada ' + left + ' taş kalıyor, sıra sana bir daha gelmeyecek ve açamıyorsun. ' +
+      else if (res.lastTurn && !best.danger) res.reason = 'Son el: ortada ' + left + ' taş kalıyor, sıra sana büyük ihtimalle gelmeyecek ve açamıyorsun. ' +
         (res.lastMode === 'feed' ? 'Sonraki oyuncunun işine yarayabilecek taşı at' : 'Sonraki oyuncunun işine yaramayacak taşı at') +
+        (best.inMeld ? '' : ', perlerin bozulmasın') +
         (best.opp.reasons.length ? ' (' + best.opp.reasons.join('; ') + ')' : '') + '.';
       else if (best.inMeld && !best.danger) res.reason = 'Bütün taşların perde; bunu atmak en az zarar veriyor (' +
         (best.breaksPair ? 'bir çift bozuluyor' : 'seri per ' + bmD.pts + ' → ' + best.ev.pts + ' puan') + ').';

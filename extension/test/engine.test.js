@@ -269,6 +269,16 @@ t('son el: ortada 2 ya da 1 taş kalınca sonraki oyuncunun işine YARAMAYACAK t
   }
   assert.strictEqual(E.advise(state(hand, { stackSize: 3, takenBy })).lastMode, 'feed');
 });
+t('son el: perdeki / çiftteki taş attırılmaz (rakip yerden alırsa sıra geri gelir)', () => {
+  // M12 sonraki oyuncunun işine yarar ama K10 K11 K12 M12 S12 içinde; perler bozulmasın
+  const hand = 'K1 K2 K3 K10 K11 K12 M12 S12 M5 M5 Y4 S2 Y9 S13 K5 Y2 M3 S7 Y11 K7 M9 J';
+  const takenBy = { 1: [{ id: 700, joker: false, color: 1, num: 11 }, { id: 701, joker: false, color: 1, num: 13 }] };
+  for (const n of [3, 2, 1]) {
+    const r = E.advise(state(hand, { stackSize: n, takenBy }));
+    assert.ok(r.lastTurn, 'son el modu bekleniyordu, ortada ' + n);
+    assert.ok(!r.discards[0].inMeld && !r.discards[0].tile.joker, n + ': ' + JSON.stringify(r.discards[0].tile));
+  }
+});
 t('son el: sıra bende değilken ya da taşı çekmeden önce söylenmez', () => {
   const hand = 'K1 K2 K3 M7 M8 Y4 S2 S4 K10 K11 K12 M1 M12 Y9 Y10 S9 S13 K5 Y2 M3 S7';
   // sıra karşıdakinde, bana gelince ortada 2 kalacak

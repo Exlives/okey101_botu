@@ -95,9 +95,9 @@
       const b = document.createElement('b');
       b.textContent = 'Son el:';
       const t = document.createElement('span');
-      t.textContent = 'Ortada ' + a.stackAfterMe + ' taş kalıyor, sıra sana gelmeyecek. Elini tutmanın anlamı yok, ' +
+      t.textContent = 'Ortada ' + a.stackAfterMe + ' taş kalıyor, sıra sana büyük ihtimalle gelmeyecek. Perlerin bozulmadan, ' +
         (a.lastMode === 'feed' ? 'sonraki oyuncunun işine yarayabilecek' : 'sonraki oyuncunun işine yaramayacak') +
-        ' taş öneriliyor. Okey ve işlek taşlar hariç.';
+        ' boştaki taş öneriliyor (rakip yerden alırsa sıra sana dönebilir). Okey ve işlek taşlar hariç.';
       lsb.replaceChildren(b, t);
     } else lsb.hidden = true;
 
