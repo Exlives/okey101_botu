@@ -568,6 +568,13 @@ t('seri açtım, masada çift var: elimdeki tek taşın eşi yerdeyse alınır',
     phase: 'TAKE', lastDiscard: { player: 3, tile: y9 } }));
   assert.ok(r.take && r.take.take, JSON.stringify(r.take));
 });
+t('kazanma tahmini: bitebiliyorsam yüksek, açmamış ve uzaksam düşük', () => {
+  const tbl = [{ id: 1, tiles: T('M11 M11') }];
+  const hi = E.advise(state('Y12 Y12 K7 K7 S3', { openStates: { 0: 'normal', 1: 'pairs' }, tableSets: tbl, tableTiles: tbl.flatMap(x => x.tiles) }));
+  const lo = E.advise(state('S1 K3 M5 Y7 S9 K11 M13 Y2 S4 K6 M8 Y10 S12 K1 M3 Y5 S7 K9 M11 Y13 S2', { stackSize: 8 }));
+  assert.ok(hi.win.p > 0.7, JSON.stringify(hi.win));
+  assert.ok(lo.win.p < 0.1, JSON.stringify(lo.win));
+});
 t('yerdeki taş: sadece benden önceki oyuncunun attığı taşa bakılır', () => {
   const hand = 'K5 K5 M9 M9 S13 S13 Y2 K10 K11 K12 S3 M7 Y10 S6 M1 Y8 K3 S11 M4 Y12 K7';
   const tile = { id: 500, joker: false, color: 2, num: 13 };

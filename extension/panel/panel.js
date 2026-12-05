@@ -485,6 +485,21 @@
     return 'Karşındaki';
   }
 
+  // Kazanma tahmini: bu eli benim bitirme ihtimalim
+  function renderWin(a) {
+    const box = $('winBox');
+    const w = a && a.win;
+    if (!w) { box.hidden = true; return; }
+    box.hidden = false;
+    const p = Math.round(w.p * 100);
+    $('winVal').textContent = '%' + p;
+    $('winBar').style.width = Math.max(2, p) + '%';
+    box.className = 'win ' + (p >= 50 ? 'hi' : p >= 20 ? 'mid' : 'lo');
+    const f = w.f || {};
+    box.title = 'Bu eli senin bitirme ihtimalin (tahmini). ' +
+      (f.open ? 'Açtın' : 'Açmadın') + ', bitişe ~' + f.need + ' doğru taş' +
+      (f.oppOpen ? ', ' + f.oppOpen + ' rakip açtı' : '') + ', ortada ~' + Math.round(f.rounds) + ' tur kaldı.';
+  }
   function render(st) {
     const has = st && (st.inRound || (st.hand && st.hand.length));
     const fresh = st && Date.now() - (st.receivedAt || 0) < 5 * 60 * 1000;
@@ -521,6 +536,7 @@
 
     // Öneri ve perler
     const advice = renderAdvice(st);
+    renderWin(advice);
     sendOverlay(st, advice);
     maybeAutoArrange(st);
     renderMelds(st, advice);
@@ -740,7 +756,7 @@
   let arrangeAuto = false;
   // Dizme biçimi: 'auto' (motor seçer), 'cift' (çiftler önce), 'seri' (seriler önce).
   // Çift diz / seri diz butonuyla seçilen biçim o el boyunca otomatik dizmede de kullanılır;
-  // "Istakayı düzenle" ve yeni el otomatiğe döndürür.
+  // "Otomatik düzenle" ve yeni el otomatiğe döndürür.
   let arrangeStyle = 'auto', styleRound = null;
   const ARRANGE_BTNS = ['arrangeBtn', 'arrangeCift', 'arrangeSeri'];
   function setArrangeStyle(style) {
@@ -748,7 +764,7 @@
     styleRound = last ? last.round : null;
     showArrangeStyle();
   }
-  // Seçili dizme biçiminin butonu yeşil yanar (Istakayı düzenle = motor seçer)
+  // Seçili dizme biçiminin butonu yeşil yanar (Otomatik düzenle = motor seçer)
   function showArrangeStyle() {
     $('arrangeBtn').classList.toggle('on', arrangeStyle === 'auto');
     $('arrangeCift').classList.toggle('on', arrangeStyle === 'cift');

@@ -22,7 +22,7 @@
       <p class="muted small">Oyunda (ya da panele tıkladıktan sonra) tuşa basınca çalışır; basmazsan hiçbir şey yapmaz. Sohbete yazarken devreye girmez.</p>
       <div class="sc"><label class="tbtn"><input type="checkbox" id="scSpace"> Space</label><span>Sıra sendeyken önerilen yerden çek, çektikten sonra AT yazan taşı at</span></div>
       <div class="sc"><label class="tbtn"><input type="checkbox" id="scEnter"> Enter</label><span>Aç / İşle: perleri aç, işlenebilenleri işle</span></div>
-      <div class="sc"><label class="tbtn"><input type="checkbox" id="scShift"> Shift</label><span>Istakayı düzenle: 1. basış normal, 2. seri önce, 3. çift önce</span></div>
+      <div class="sc"><label class="tbtn"><input type="checkbox" id="scShift"> Shift</label><span>Istakayı düzenle: 1. basış otomatik, 2. seri önce, 3. çift önce</span></div>
     </details>
     <section id="empty" class="card">
       <p>Altınstar'da bir 101 masasına otur. El başladığında taşların burada görünecek.</p>
@@ -30,8 +30,13 @@
     </section>
 
     <div id="live" hidden>
-      <section class="card">
+      <section class="card turnrow">
         <div class="turn" id="turn">–</div>
+        <div class="win" id="winBox" hidden title="">
+          <span class="win-label">Kazanma</span>
+          <b id="winVal">–</b>
+          <span class="win-bar"><span id="winBar"></span></span>
+        </div>
       </section>
 
       <section class="card advice" id="advice">
@@ -68,7 +73,7 @@
 
       <section class="card">
         <div class="arrange">
-          <button id="arrangeBtn" type="button" class="btn on" title="Motor hangisi açmaya yakınsa onu öne alır">Istakayı düzenle</button>
+          <button id="arrangeBtn" type="button" class="btn on" title="Motor hangisi açmaya yakınsa onu öne alır">Otomatik düzenle</button>
           <button id="arrangeSeri" type="button" class="btn" title="Seri perleri en başa diz (bu el boyunca)">Seri diz</button>
           <button id="arrangeCift" type="button" class="btn" title="Çiftleri en başa diz (bu el boyunca)">Çift diz</button>
           <label class="tbtn" title="Taş çektiğinde (ortadan ya da yerden) ve taş attığında ıstakayı yeniden diz"><input type="checkbox" id="autoArrange" checked> Çekince ve atınca otomatik düzenle</label>

@@ -259,3 +259,12 @@ summary { cursor: pointer; font-size: 13px; font-weight: 600; }
 .tbtn:has(input:checked):hover { background: rgba(31, 179, 90, .22); }
 .tbtn:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .laygroup.pairgroup { padding: 2px; border-radius: 6px; outline: 2px solid #f5c518; box-shadow: 0 0 8px rgba(245, 197, 24, .45); }
+/* Sıra kartı + kazanma tahmini */
+.turnrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.win { display: flex; align-items: center; gap: 6px; flex: none; }
+.win-label { font-size: 11px; color: var(--muted); }
+.win b { font-size: 17px; min-width: 42px; text-align: right; }
+.win-bar { width: 54px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.win-bar span { display: block; height: 100%; border-radius: 3px; background: currentColor; }
+.win.hi { color: #2bd46e; } .win.mid { color: var(--warn); } .win.lo { color: #ff7a70; }
+.win .win-label { color: var(--muted); }
