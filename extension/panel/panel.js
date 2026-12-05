@@ -746,8 +746,13 @@
   function setArrangeStyle(style) {
     arrangeStyle = style;
     styleRound = last ? last.round : null;
-    $('arrangeCift').classList.toggle('on', style === 'cift');
-    $('arrangeSeri').classList.toggle('on', style === 'seri');
+    showArrangeStyle();
+  }
+  // Seçili dizme biçiminin butonu yeşil yanar (Istakayı düzenle = motor seçer)
+  function showArrangeStyle() {
+    $('arrangeBtn').classList.toggle('on', arrangeStyle === 'auto');
+    $('arrangeCift').classList.toggle('on', arrangeStyle === 'cift');
+    $('arrangeSeri').classList.toggle('on', arrangeStyle === 'seri');
   }
   function doArrange(auto) {
     const msg = $('arrangeMsg');

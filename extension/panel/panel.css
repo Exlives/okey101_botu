@@ -220,7 +220,7 @@ h2.sub { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line);
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; padding: 6px 12px; }
 .btn.primary:disabled { opacity: .5; cursor: default; }
 .btn:disabled { opacity: .5; cursor: default; }
-.btn.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.btn.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; box-shadow: 0 0 8px rgba(31, 179, 90, .35); }
 .recent { margin: 8px 0 0; padding-left: 18px; font: 11px/1.5 ui-monospace, Consolas, monospace; color: var(--muted); max-height: 260px; overflow: auto; }
 .recent b { color: var(--text); font-weight: 600; }
 summary { cursor: pointer; font-size: 13px; font-weight: 600; }
