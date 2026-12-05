@@ -239,7 +239,7 @@
     alts.replaceChildren();
     const rest = (a.discards || []).slice(myTurn && a.phase === 'TAKE' ? 0 : 1, 4);
     if (rest.length) {
-      alts.append(document.createTextNode(myTurn && a.phase === 'TAKE' ? 'Sonra atılacak:' : 'Alternatif:'));
+      alts.append(document.createTextNode(myTurn && a.phase === 'TAKE' ? 'Çektikten sonra atılabilecek taşlar:' : 'Bunun yerine atılabilir:'));
       rest.forEach(d => {
         const s = document.createElement('span');
         s.className = 'alt';
