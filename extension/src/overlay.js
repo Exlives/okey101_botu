@@ -351,27 +351,46 @@
 
   // Space: sıra bende ve taş çekme aşamasındaysam panelin önerdiği yerden çek (sadece tuşa basınca).
   // Oyunun kendi butonları: "Taş al" = takeTile(false) yerden, banka = takeTile(true) ortadan.
-  let takingAt = 0;
+  // Taşı çektikten sonra Space: panelin AT dediği taşı at (oyunun discard(taş, hata, tamam) fonksiyonu).
+  let takingAt = 0, discardingAt = 0;
   function onKey(e) {
-    if (stopped || e.code !== 'Space' || e.repeat || !marks.space || !marks.take) return;
+    if (stopped || e.code !== 'Space' || e.repeat || !marks.space) return;
     const tg = e.target;
     if (tg && (tg.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName || ''))) return; // sohbet yazarken dokunma
     if (Date.now() - marks.ts >= 8000) return; // panel kapalı / eski öneri
     const r = findRack();
     const m = r && r.okeyModel;
-    if (!m || typeof m.takeTile !== 'function' || !m.allowedToTake) return;
-    e.preventDefault();
-    e.stopPropagation();
-    if (Date.now() - takingAt < 2500) return; // çift basma
-    takingAt = Date.now();
-    try {
-      m.takeTile(marks.take === 'bank', err => { takingAt = 0; console.warn('[Okey Asistan] taş çekilemedi:', err); });
-    } catch (err) { takingAt = 0; console.warn('[Okey Asistan] taş çekilemedi:', err); }
+    if (!m) return;
+    if (marks.take && typeof m.takeTile === 'function' && m.allowedToTake) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (Date.now() - takingAt < 2500) return; // çift basma
+      takingAt = Date.now();
+      try {
+        m.takeTile(marks.take === 'bank', err => { takingAt = 0; console.warn('[Okey Asistan] taş çekilemedi:', err); });
+      } catch (err) { takingAt = 0; console.warn('[Okey Asistan] taş çekilemedi:', err); }
+      return;
+    }
+    if (marks.discard != null && !marks.holdDiscard && typeof m.discard === 'function' && m.allowedToDiscard) {
+      if (Date.now() - takingAt < 600) return; // çekme tuşu basılı kaldıysa hemen atma
+      if (!rackIds(r).has(marks.discard)) return; // öneri eski: taş ıstakada değil
+      const tile = tileOf(m, marks.discard);
+      if (!tile) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (Date.now() - discardingAt < 2500) return;
+      discardingAt = Date.now();
+      try {
+        m.discard(tile,
+          err => { discardingAt = 0; console.warn('[Okey Asistan] taş atılamadı:', err); },
+          () => { try { if (typeof r.validateRack === 'function') r.validateRack(); } catch (x) { /* yoksay */ } });
+      } catch (err) { discardingAt = 0; console.warn('[Okey Asistan] taş atılamadı:', err); }
+    }
   }
   window.addEventListener('keydown', onKey, true);
   try {
     window.__okeyOverlayCtl = {
-      version: 7,
+      version: 8,
       take: () => ({ rack, lastItem, marks }),
       stop: () => {
         stopped = true;
@@ -407,6 +426,7 @@
       discard: d.discard != null ? d.discard : null,
       take: d.take === 'bank' || d.take === 'discard' ? d.take : null,
       space: !!d.space,
+      holdDiscard: !!d.holdDiscard,
       ts: Date.now()
     };
   }

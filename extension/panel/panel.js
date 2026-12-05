@@ -634,6 +634,8 @@
     if (best && best.finishLast) marks.danger = marks.danger.filter(id => id !== best.tile.id);
     if (a.isMyTurn && a.phase !== 'TAKE' && a.finish && a.finish.okeyLast && a.finish.lastTileId != null) marks.discard = a.finish.lastTileId;
     else if (a.isMyTurn && a.phase !== 'TAKE' && best && (!best.danger || best.finishLast) && best.tile.id != null) marks.discard = best.tile.id;
+    // Bitebiliyorsam ve perler henüz açılmadıysa Space ile atma: önce Aç / İşle
+    marks.holdDiscard = !!(a.finish && a.finish.canFinishNow && (st.hand || []).filter(Boolean).length > 1);
     // Sıra bende ve çekme aşamasındaysam: yerden mi alayım ortadan mı çekeyim
     if (a.isMyTurn && a.phase === 'TAKE') marks.take = a.take && a.take.take ? 'discard' : 'bank';
     return marks;
