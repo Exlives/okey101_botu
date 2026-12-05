@@ -288,6 +288,14 @@ t('ıstaka düzeni: çiftle açma ihtimali seriden yüksekse çiftler önce', ()
   assert.ok(a.pairProgress > a.seriProgress && a.preferPairs);
   assert.strictEqual(E.rackLayout(st, a).kinds[0], 'cift');
 });
+t('ıstaka düzeni: çift açtıysam seri per kurulmaz (Seri diz seçili olsa bile)', () => {
+  const st = state('K1 K2 K3 K4 M5 M5 S9 S10 S11 Y7 Y7 M12', { currentPlayer: 1, phase: 'TAKE', openStates: { 0: 'same' } });
+  const a = E.advise(st);
+  for (const pref of [undefined, false]) {
+    const L = E.rackLayout(st, pref === undefined ? a : Object.assign({}, a, { preferPairs: pref }));
+    assert.ok(!L.kinds.includes('seri') && L.kinds.filter(k => k === 'cift').length === 2, JSON.stringify(L.kinds));
+  }
+});
 t('yandan alıp 5 çift yapabiliyorsam "yerden al" der (sıra listesi ters olsa bile)', () => {
   const side = { id: 999, joker: false, color: 1, num: 10 };
   const st = state('K5 K5 M9 M9 S13 S13 Y2 Y2 K10 S3 M7 Y10 S6 M1 Y8 K3 S11 M4 Y12 K7 M12', {

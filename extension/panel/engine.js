@@ -1127,7 +1127,9 @@
     };
     // Önce seri perler, sonra kalan çiftler. Çiftle açma ihtimalim seriden yüksekse (5 çift dahil)
     // ya da çift açtıysam çiftler önce gelir, seriler kalan taşlardan kurulur.
-    const pairsFirst = a.preferPairs != null ? a.preferPairs : (a.current.pairs >= a.pairTarget || (a.opened && a.mode === 'cift'));
+    // Çift açtıysam elde sadece çiftler dizilir, seri per kurulmaz (Seri diz tercihi de geçmez)
+    const pairOpened = !!(a.opened && a.mode === 'cift');
+    const pairsFirst = pairOpened || (a.preferPairs != null ? a.preferPairs : a.current.pairs >= a.pairTarget);
     if (pairsFirst) {
       cift();
       // 5 çifte okeyle ulaşılıyorsa okeyi en büyük tek taşın yanına koy
@@ -1138,7 +1140,7 @@
         const l = pool.get(k);
         if (l && l.length === 1) { groups.push([l.shift().id, jokers.shift().id]); kinds.push('cift'); have++; }
       }
-      seri();
+      if (!pairOpened) seri();
     }
     else { seri(); cift(); }
     // Yarım perler (bir taşı eksik): yan yana dursunlar
