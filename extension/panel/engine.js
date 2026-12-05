@@ -525,6 +525,8 @@
     // Elin şu anki hali ve her taşın görevi
     const cur = evaluate(base.counts, base.wild, ctx);
     const roles = tileRoles(base.counts, bm0, cur.partials, mode === 'cift' ? [] : cur.partialsAll);
+    const livePartialKeys = new Set();
+    for (const p of cur.partialsAll || []) if (p.p > 0) p.keys.forEach(x => livePartialKeys.add(x));
     // Görevi olmayan taşı atmak her zaman önce gelsin (puan biriminde küçük bir öncelik)
     const USELESS_BONUS = 4;
 
@@ -573,7 +575,10 @@
       // Seri açtıktan sonra: tamamlanma ihtimali olan yarım peri bozma. Tamamlayan taşlar oyunda
       // kalmadıysa (ihtimal yok) o taş korunmaz, atılabilir.
       const livePartials = list => list.filter(p => p.p > 0).length;
-      const breaksPartial = opened && mode !== 'cift' && livePartials(ev.partials) < livePartials(cur.partials);
+      // Gelme ihtimali olan herhangi bir yarım perdeki taş da korunur: siyah 10-12-13'te 13'ü
+      // atınca 10-12 yarım peri kalsa bile siyah 11 gelince 10-11-12-13 yerine 10-11-12 olur.
+      // Önce hiçbir işe yaramayan taşlar atılsın (açtıktan sonra yüksek taşı atma eğilimi bunu ezmesin).
+      const breaksPartial = opened && mode !== 'cift' && (livePartials(ev.partials) < livePartials(cur.partials) || livePartialKeys.has(k));
       candidates.push({
         tile: t, key: k, ev, danger, fit: fit ? fit.how : null, opp, useless, role: roles[k], inMeld, breaksSeri, breaksPair, breaksPartial,
         score: ev.score + tie + (useless ? USELESS_BONUS : 0) - (danger ? 1000 : 0) - (inMeld ? 300 : 0) - (breaksPartial ? 150 : 0) - opp.risk * oppWeight

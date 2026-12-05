@@ -391,6 +391,13 @@ t('ıstaka düzeni: başka yarım pere giden taşın diğer eşi de yanına dizi
   const s7 = dead.hand.find(t => t.color === 0 && t.num === 7).id;
   assert.ok(lay2.rest.includes(s7), 'tamamlanamayan siyah 7 boş taş sayılmalı');
 });
+t('açtıktan sonra: gelme ihtimali olan yarım perdeki yüksek taş yerine boş taş attırır (siyah 10-12-13)', () => {
+  const r = E.advise(state('S10 S12 S13 S5 K5 S2 Y1', { okey: { color: 2, num: 3 }, indicator: { id: 999, joker: false, color: 2, num: 2 },
+    currentPlayer: 1, phase: 'TAKE', openStates: { 0: 'normal' } }));
+  const top = r.discards[0].tile;
+  assert.ok(r.discards[0].useless, 'boş taş beklenirdi: ' + JSON.stringify(top) + ' ' + r.reason);
+  assert.ok(!(top.color === 0 && [10, 12, 13].includes(top.num)));
+});
 t('yerdeki taş: sadece benden önceki oyuncunun attığı taşa bakılır', () => {
   const hand = 'K5 K5 M9 M9 S13 S13 Y2 K10 K11 K12 S3 M7 Y10 S6 M1 Y8 K3 S11 M4 Y12 K7';
   const tile = { id: 500, joker: false, color: 2, num: 13 };
