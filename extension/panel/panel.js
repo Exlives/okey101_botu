@@ -620,10 +620,10 @@
   // Oyun sekmesindeki overlay.js 8 sn yeni bilgi gelmezse işaretleri kaldırır; bu yüzden
   // panel açıkken her 2 sn'de bir son bilgiyi yeniden yolluyoruz.
   let overlayOn = true;
-  let spaceTake = true;
+  let shortcuts = { space: true, enter: true, shift: true };
   let lastMarks = null;
   function marksFor(st, a) {
-    const marks = { on: overlayOn, space: spaceTake, danger: [], discard: null, take: null };
+    const marks = { on: overlayOn, space: shortcuts.space, enter: shortcuts.enter, shift: shortcuts.shift, danger: [], discard: null, take: null };
     if (!a || !st || !st.hand) return marks;
     const dk = new Set((a.dangerTiles || []).map(d => d.tile.color * 13 + d.tile.num));
     for (const t of st.hand) {
@@ -823,28 +823,54 @@
     $('overlayOn').checked = overlayOn;
     if (last) render(last);
   });
-  chrome.storage.local.get('spaceTake').then(({ spaceTake: v }) => {
-    spaceTake = v !== false;
-    $('spaceTake').checked = spaceTake;
-    if (lastMarks) { lastMarks.marks.space = spaceTake; pushOverlay(); }
+  // Kısayollar kartı: her tuş ayrı açılıp kapanır
+  const SC = { space: 'scSpace', enter: 'scEnter', shift: 'scShift' };
+  function shortcutsChanged() {
+    const on = Object.keys(SC).filter(k => shortcuts[k]);
+    $('shortcutsSummary').textContent = on.length ? '— ' + on.map(k => k[0].toUpperCase() + k.slice(1)).join(', ') + ' açık' : '— kapalı';
+    if (lastMarks) Object.assign(lastMarks.marks, { space: shortcuts.space, enter: shortcuts.enter, shift: shortcuts.shift });
+    pushOverlay();
+  }
+  chrome.storage.local.get('shortcuts').then(({ shortcuts: v }) => {
+    if (v && typeof v === 'object') shortcuts = Object.assign(shortcuts, v);
+    for (const k in SC) $(SC[k]).checked = !!shortcuts[k];
+    shortcutsChanged();
   });
-  $('spaceTake').addEventListener('change', e => {
-    spaceTake = e.target.checked;
-    chrome.storage.local.set({ spaceTake });
-    if (lastMarks) { lastMarks.marks.space = spaceTake; pushOverlay(); }
+  for (const k in SC) $(SC[k]).addEventListener('change', e => {
+    shortcuts[k] = e.target.checked;
+    chrome.storage.local.set({ shortcuts });
+    shortcutsChanged();
   });
+  // Shift ile ıstakayı düzenle: art arda basışta normal → seri önce → çift önce (8 sn basılmazsa başa döner)
+  let shiftIdx = 0, shiftAt = 0;
+  function shiftArrange() {
+    if (!shortcuts.shift) return;
+    if (Date.now() - shiftAt > 8000) shiftIdx = 0;
+    shiftAt = Date.now();
+    const btn = ['arrangeBtn', 'arrangeSeri', 'arrangeCift'][shiftIdx];
+    shiftIdx = (shiftIdx + 1) % 3;
+    if (!$(btn).disabled) $(btn).click();
+  }
   // Panel odaktayken Space / Enter: oyuna ilet (panele tıklayınca kısayollar yine çalışsın).
-  // Buton ya da kutu odakta kalsa bile Space/Enter onu tetiklemesin.
+  // Buton ya da kutu odakta kalsa bile Space/Enter onu tetiklemesin. Shift tek başına basılıp bırakılınca düzenler.
+  let shiftAlone = false;
+  const typing = tg => tg && (tg.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName || '') && tg.type !== 'checkbox');
   document.addEventListener('keydown', e => {
+    shiftAlone = e.key === 'Shift' && !e.repeat;
     const enter = e.code === 'Enter' || e.code === 'NumpadEnter';
-    if ((e.code !== 'Space' && !enter) || !spaceTake) return;
-    const tg = e.target;
-    if (tg && (tg.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName || '') && tg.type !== 'checkbox')) return;
+    const key = e.code === 'Space' ? 'space' : enter ? 'enter' : null;
+    if (!key || !shortcuts[key] || typing(e.target)) return;
     e.preventDefault();
     e.stopPropagation();
     if (e.repeat || !last || last.tabId == null) return;
-    chrome.tabs.sendMessage(last.tabId, { type: 'key', key: enter ? 'enter' : 'space' }).catch(() => {});
+    chrome.tabs.sendMessage(last.tabId, { type: 'key', key }).catch(() => {});
   }, true);
+  document.addEventListener('keyup', e => {
+    if (e.key === 'Shift' && shiftAlone && !typing(e.target)) shiftArrange();
+    shiftAlone = false;
+  }, true);
+  document.addEventListener('mousedown', () => { shiftAlone = false; }, true);
+  chrome.runtime.onMessage.addListener(m => { if (m && m.type === 'keyArrange') shiftArrange(); });
   $('overlayOn').addEventListener('change', e => {
     overlayOn = e.target.checked;
     chrome.storage.local.set({ overlayOn });

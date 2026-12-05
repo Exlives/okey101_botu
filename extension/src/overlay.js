@@ -353,6 +353,19 @@
   // Oyunun kendi butonları: "Taş al" = takeTile(false) yerden, banka = takeTile(true) ortadan.
   // Taşı çektikten sonra Space: panelin AT dediği taşı at (oyunun discard(taş, hata, tamam) fonksiyonu).
   let takingAt = 0, discardingAt = 0;
+  // Shift tek başına basılıp bırakılınca: panelden ıstakayı düzenlemesini iste (panel sırayla normal / seri / çift dizer)
+  let shiftAlone = false;
+  function onShiftDown(e) { shiftAlone = e.key === 'Shift' && !e.repeat; }
+  function onShiftUp(e) {
+    const alone = shiftAlone;
+    shiftAlone = false;
+    if (stopped || e.key !== 'Shift' || !alone || !marks.shift || Date.now() - marks.ts >= 8000) return;
+    const tg = e.target;
+    if (tg && (tg.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName || ''))) return;
+    if (!findRack()) return;
+    try { const o = location.origin; window.postMessage({ __okeyKeyArrange: 1 }, o && o !== 'null' ? o : '*'); } catch (x) { /* yoksay */ }
+  }
+  function onShiftMouse() { shiftAlone = false; }
   function onKey(e) {
     const enter = e.code === 'Enter' || e.code === 'NumpadEnter';
     if (stopped || (e.code !== 'Space' && !enter) || e.repeat) return;
@@ -367,7 +380,7 @@
   }
   // true: tuşu kullandım (oyuna geçmesin)
   function doKey(key) {
-    if (!marks.space) return false;
+    if (key === 'space' ? !marks.space : !marks.enter) return false;
     if (Date.now() - marks.ts >= 8000) return false; // panel kapalı / eski öneri
     const r = findRack();
     const m = r && r.okeyModel;
@@ -415,10 +428,13 @@
     return false;
   }
   window.addEventListener('keydown', onKey, true);
+  window.addEventListener('keydown', onShiftDown, true);
+  window.addEventListener('keyup', onShiftUp, true);
+  window.addEventListener('mousedown', onShiftMouse, true);
   window.addEventListener('message', onPanelKey);
   try {
     window.__okeyOverlayCtl = {
-      version: 10,
+      version: 11,
       take: () => ({ rack, lastItem, marks }),
       stop: () => {
         stopped = true;
@@ -426,6 +442,9 @@
         window.removeEventListener('message', onMarks);
         window.removeEventListener('message', onLay);
         window.removeEventListener('keydown', onKey, true);
+        window.removeEventListener('keydown', onShiftDown, true);
+        window.removeEventListener('keyup', onShiftUp, true);
+        window.removeEventListener('mousedown', onShiftMouse, true);
         window.removeEventListener('message', onPanelKey);
         clear();
         if (layer) layer.remove();
@@ -455,6 +474,8 @@
       discard: d.discard != null ? d.discard : null,
       take: d.take === 'bank' || d.take === 'discard' ? d.take : null,
       space: !!d.space,
+      enter: !!d.enter,
+      shift: !!d.shift,
       holdDiscard: !!d.holdDiscard,
       lay: d.lay && Array.isArray(d.lay.sets) ? d.lay : null,
       ts: Date.now()

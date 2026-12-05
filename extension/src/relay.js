@@ -43,10 +43,11 @@
     try {
       if (e.source !== window || !e.data || typeof e.data !== 'object') return;
       const d = e.data;
-      if (d.__okeyArrangeResult !== 1 && d.__okeyLayResult !== 1 && d.__okeyAsistan !== 1) return;
+      if (d.__okeyArrangeResult !== 1 && d.__okeyLayResult !== 1 && d.__okeyAsistan !== 1 && d.__okeyKeyArrange !== 1) return;
       if (!current()) { stop(); return; }
       if (d.__okeyArrangeResult === 1) send({ type: 'arrangeResult', res: d.res, hasRack: d.hasRack });
       else if (d.__okeyLayResult === 1) send({ type: 'layResult', res: d.res, hasRack: d.hasRack });
+      else if (d.__okeyKeyArrange === 1) send({ type: 'keyArrange' });
       else send({ type: 'state', state: d.state });
     } catch (err) { /* yoksay */ }
   }
