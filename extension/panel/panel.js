@@ -388,7 +388,8 @@
       for (let i = 0; i < left; i++) { const p = document.createElement('i'); p.className = 'pip'; pips.append(p); }
       el.append(pips);
       el.classList.add('haspips');
-      el.title += ' — oyunda ' + left + ' kaldı';
+      if (left === 0) el.classList.add('gone'); // bitti: gelme ihtimali yok
+      el.title += left === 0 ? ' — oyunda kalmadı, gelme ihtimali yok' : ' — oyunda ' + left + ' kaldı';
     }
     return el;
   }

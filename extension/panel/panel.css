@@ -160,6 +160,9 @@ main { padding: 10px; display: grid; gap: 10px; }
 .tile.haspips .pips { position: absolute; left: 0; right: 0; bottom: 2px; display: flex; justify-content: center; gap: 2px; height: 3px; }
 .tile.haspips .pip { width: 3px; height: 3px; }
 .tile.fake.haspips::after { bottom: auto; top: 0; right: 2px; }
+/* Oyunda kalmadıysa (hepsi elimde, masada ya da atılmış) üstü çizili */
+.tile.haspips.gone { opacity: .55; }
+.tile.haspips.gone::before { content: ""; position: absolute; left: 2px; right: 2px; top: 50%; border-top: 2px solid var(--c1); transform: rotate(-35deg); }
 #useless:empty { display: none; }
 .melds { display: grid; gap: 6px; }
 .meld { display: flex; align-items: center; gap: 6px; }
