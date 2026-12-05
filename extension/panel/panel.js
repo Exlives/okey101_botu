@@ -379,20 +379,18 @@
     }
   }
 
-  // Taşın altına oyunda kaç tane kaldığını nokta olarak ekle (kalan taşlar tablosundaki gibi)
+  // Taşın içine (alt kısmına) oyunda kaç tane kaldığını nokta olarak ekle (kalan taşlar tablosundaki gibi)
   function withLeft(el, t, a) {
-    const w = document.createElement('span');
-    w.className = 'tw';
-    w.append(el);
     if (t && !t.joker && t.color != null && a && a.live) {
       const left = a.live[t.color * 13 + t.num - 1] || 0;
       const pips = document.createElement('span');
       pips.className = 'pips';
       for (let i = 0; i < left; i++) { const p = document.createElement('i'); p.className = 'pip'; pips.append(p); }
-      w.append(pips);
+      el.append(pips);
+      el.classList.add('haspips');
       el.title += ' — oyunda ' + left + ' kaldı';
     }
-    return w;
+    return el;
   }
 
   function tileEl(t, okey, opts) {

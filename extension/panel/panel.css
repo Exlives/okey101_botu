@@ -155,9 +155,11 @@ main { padding: 10px; display: grid; gap: 10px; }
 .alt { display: flex; align-items: center; gap: 4px; }
 #helpers, #useless { margin-top: 8px; }
 #helpers .tiles, #useless .tiles { display: inline-flex; vertical-align: middle; margin-left: 4px; }
-/* Öneri kartındaki taşların altında: oyunda kaç tane kaldı */
-.tw { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; }
-.tw .pips { display: flex; gap: 2px; height: 4px; color: var(--text); opacity: .7; }
+/* Öneri kartındaki taşların içinde: oyunda kaç tane kaldı */
+.tile.haspips { padding-bottom: 5px; box-sizing: border-box; }
+.tile.haspips .pips { position: absolute; left: 0; right: 0; bottom: 2px; display: flex; justify-content: center; gap: 2px; height: 3px; }
+.tile.haspips .pip { width: 3px; height: 3px; }
+.tile.fake.haspips::after { bottom: auto; top: 0; right: 2px; }
 #useless:empty { display: none; }
 .melds { display: grid; gap: 6px; }
 .meld { display: flex; align-items: center; gap: 6px; }
