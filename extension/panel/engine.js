@@ -644,6 +644,48 @@
         }
       }
     }
+    // Hangi yolla açma ihtimalim daha yüksek: perler + yarım perlerin beklenen puanı / 101 ile
+    // çiftler + tek taşların eşini bulma ihtimali / 5 karşılaştırılır.
+    // Çift tarafı: eksik çift sayısı kadar, eşini bulma ihtimali en yüksek tek taşlar sayılır
+    // (bütün tekleri toplamak ihtimali şişirir).
+    const singleOdds = pi0.singles.map(k => chance(live[k], unseen, draws)).sort((x, y) => y - x);
+    const needPairs = Math.max(0, pairTarget - pi0.pairs);
+    const pairExp = pi0.pairs + singleOdds.slice(0, needPairs).reduce((x, y) => x + y, 0);
+    res.seriProgress = Math.min(1, cur.seriScore / target);
+    res.pairProgress = Math.min(1, pairExp / pairTarget);
+    // Seriyle açabiliyorsam çiftler öne alınmaz (5 çift olsa bile seri dizilir)
+    res.preferPairs = opened ? mode === 'cift' : bm0.pts >= target ? false : (pi0.pairs >= pairTarget || res.pairProgress > res.seriProgress);
+    // Okeyin eşi: çift yoluna gidiyorsam okey bir tek taşla çift olur. Hangi tekle olduğu çift
+    // sayısını değiştirmez ama ıstakada o ikili çift olarak durur; atma önerisi onu bozmasın.
+    // Eş olarak eşinin gelme ihtimali en düşük tek seçilir (diğer teklerin eşi gelebilsin);
+    // eşitse büyük sayı. Istaka dizme de aynı seçimi kullanır (rackLayout).
+    res.okeyPartners = [];
+    if (res.preferPairs && base.wild > 0) {
+      const need = opened ? base.wild : Math.max(0, Math.min(base.wild, pairTarget - (pi0.pairs - Math.min(base.wild, pi0.singles.length))));
+      res.okeyPartners = pi0.singles.slice().sort((x, y) => (live[x] - live[y]) || (y - x)).slice(0, need);
+      const keep = new Set(res.okeyPartners);
+      for (const c of candidates) {
+        if (!keep.has(c.key) || c.inMeld) continue;
+        c.breaksPair = true; c.inMeld = true; c.useless = false;
+        c.score -= 300;
+      }
+    }
+    // Istakadaki boş taşlar: ıstaka dizilince sağ alta düşen taşlar (perde, çiftte, yarım perde
+    // olmayanlar). Atma önerisi önce bunlardan seçilsin ki ıstakada gördüğünle aynı olsun
+    // (ör. kırmızı 2'ler çift olduğu için mavi 2 boşta; mavi 7-8 ise yarım per).
+    if (!opened && !res.lastTurn) {
+      try {
+        const lay = rackLayout(st, {
+          preferPairs: res.preferPairs, okeyPartners: res.okeyPartners, pairTarget, mode, opened,
+          current: { pairs: pi0.pairs }, live, unseen, draws
+        });
+        const restKeys = new Map();
+        for (const t of hand) if (lay && lay.rest.includes(t.id)) { const k = keyOf(t, okey); restKeys.set(k, (restKeys.get(k) || 0) + 1); }
+        for (const c of candidates) {
+          if (restKeys.get(c.key) && !c.danger) { c.rest = true; c.score += USELESS_BONUS; }
+        }
+      } catch (e) { /* dizilim hesaplanamazsa eski sıralama */ }
+    }
     // (elde fazladan taş varken en az çekiş sayısı sıralamadan sonra belli olur)
     candidates.sort((a, b) => b.score - a.score);
 
@@ -694,17 +736,6 @@
       pts: bm0.pts, pairs: pi0.pairs, melds: bm0.melds, partials: cur.partials,
       pairList, pairWild: pi0.pairs - pairList.length
     };
-    // Hangi yolla açma ihtimalim daha yüksek: perler + yarım perlerin beklenen puanı / 101 ile
-    // çiftler + tek taşların eşini bulma ihtimali / 5 karşılaştırılır.
-    // Çift tarafı: eksik çift sayısı kadar, eşini bulma ihtimali en yüksek tek taşlar sayılır
-    // (bütün tekleri toplamak ihtimali şişirir).
-    const singleOdds = pi0.singles.map(k => chance(live[k], unseen, draws)).sort((x, y) => y - x);
-    const needPairs = Math.max(0, pairTarget - pi0.pairs);
-    const pairExp = pi0.pairs + singleOdds.slice(0, needPairs).reduce((x, y) => x + y, 0);
-    res.seriProgress = Math.min(1, cur.seriScore / target);
-    res.pairProgress = Math.min(1, pairExp / pairTarget);
-    // Seriyle açabiliyorsam çiftler öne alınmaz (5 çift olsa bile seri dizilir)
-    res.preferPairs = opened ? mode === 'cift' : bm0.pts >= target ? false : (pi0.pairs >= pairTarget || res.pairProgress > res.seriProgress);
 
     // Kalan taşlar: her taştan oyunda (benim görmediğim yerlerde) kaç tane var ve
     // önümüzdeki çekişlerde en az birinin bana gelme ihtimali
@@ -743,6 +774,7 @@
       else if (opened && mode !== 'cift' && !best.danger && cur.partials.some(p => p.p === 0 && p.keys.includes(best.key)))
         res.reason = 'Seri olma ihtimali yok: tamamlayacak taşlar oyunda kalmadı.';
       else if (best.danger) res.reason = 'Dikkat: bütün taşların masadaki perlere işleniyor (' + best.fit + '), ceza riski var.';
+      else if (best.rest && !best.useless && !best.danger) res.reason = 'Istakanda boşta duruyor: perlerine, çiftlerine ve yarım perlerine girmiyor.';
       else if (best.useless) res.reason = mode === 'seri'
         ? 'İşine yaramıyor: ne pere ne yarım pere giriyor.'
         : 'İşine yaramıyor: ne pere, ne çifte, ne yarım pere giriyor.';
@@ -869,7 +901,9 @@
       cift();
       // 5 çifte okeyle ulaşılıyorsa okeyi en büyük tek taşın yanına koy
       let have = kinds.filter(k => k === 'cift').length;
-      for (let k = 51; k >= 0 && have < a.pairTarget && jokers.length; k--) {
+      const order = (a.okeyPartners && a.okeyPartners.length ? a.okeyPartners : []).concat(Array.from({ length: 52 }, (_, i) => 51 - i));
+      for (const k of order) {
+        if (have >= a.pairTarget || !jokers.length) break;
         const l = pool.get(k);
         if (l && l.length === 1) { groups.push([l.shift().id, jokers.shift().id]); kinds.push('cift'); have++; }
       }

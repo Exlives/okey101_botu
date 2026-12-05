@@ -398,6 +398,21 @@ t('açtıktan sonra: gelme ihtimali olan yarım perdeki yüksek taş yerine boş
   assert.ok(r.discards[0].useless, 'boş taş beklenirdi: ' + JSON.stringify(top) + ' ' + r.reason);
   assert.ok(!(top.color === 0 && [10, 12, 13].includes(top.num)));
 });
+t('çift yolunda okeyin eşi olan taş atılmaz, ıstakada boşta duran taş önerilir', () => {
+  // Ekrandaki el: 3 çift + sarı 11 okeyle çift; mavi 2 boşta (kırmızı 2'ler çift)
+  const st = state('S1 S1 K2 K2 K7 K7 Y11 J S5 K5 M5 K10 M10 Y10 K8 M7 M8 Y3 S3 Y4 Y6 M2', {
+    okey: { color: 0, num: 12 }, indicator: { id: 999, joker: false, color: 0, num: 11 } });
+  const a = E.advise(st);
+  assert.ok(a.preferPairs);
+  const top = a.discards[0].tile;
+  assert.ok(!(top.color === 3 && top.num === 11), 'sarı 11 okeyle çift, atılmamalı');
+  assert.ok(top.color === 2 && top.num === 2, 'mavi 2 beklenirdi: ' + JSON.stringify(top) + ' ' + a.reason);
+  // ıstaka dizilimi de okeyi sarı 11 ile eşler
+  const lay = E.rackLayout(st, a);
+  const jid = st.hand.find(t => t.joker).id, y11 = st.hand.find(t => t.color === 3 && t.num === 11).id;
+  assert.ok(lay.groups.some(g => g.includes(jid) && g.includes(y11)));
+  assert.ok(lay.rest.includes(top.id));
+});
 t('yerdeki taş: sadece benden önceki oyuncunun attığı taşa bakılır', () => {
   const hand = 'K5 K5 M9 M9 S13 S13 Y2 K10 K11 K12 S3 M7 Y10 S6 M1 Y8 K3 S11 M4 Y12 K7';
   const tile = { id: 500, joker: false, color: 2, num: 13 };
