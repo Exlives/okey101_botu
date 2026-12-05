@@ -583,20 +583,38 @@
   // Istakayı düzenle: perler/çiftler/yarım perler soldan, işe yaramayanlar sağ alt köşeye
   let arrangeWait = null;
   let arrangeAuto = false;
+  // Dizme biçimi: 'auto' (motor seçer), 'cift' (çiftler önce), 'seri' (seriler önce).
+  // Çift diz / seri diz butonuyla seçilen biçim o el boyunca otomatik dizmede de kullanılır;
+  // "Istakayı düzenle" ve yeni el otomatiğe döndürür.
+  let arrangeStyle = 'auto', styleRound = null;
+  const ARRANGE_BTNS = ['arrangeBtn', 'arrangeCift', 'arrangeSeri'];
+  function setArrangeStyle(style) {
+    arrangeStyle = style;
+    styleRound = last ? last.round : null;
+    $('arrangeCift').classList.toggle('on', style === 'cift');
+    $('arrangeSeri').classList.toggle('on', style === 'seri');
+  }
   function doArrange(auto) {
     const msg = $('arrangeMsg');
     const st = last;
+    if (st && arrangeStyle !== 'auto' && st.round !== styleRound) setArrangeStyle('auto');
     let lay = null;
-    try { lay = st && window.OkeyEngine.rackLayout(st); } catch (e) { console.error(e); }
+    try {
+      if (st) {
+        let a = window.OkeyEngine.advise(st);
+        if (a && arrangeStyle !== 'auto') a = Object.assign({}, a, { preferPairs: arrangeStyle === 'cift' });
+        lay = a && window.OkeyEngine.rackLayout(st, a);
+      }
+    } catch (e) { console.error(e); }
     if (!lay || st.tabId == null) { if (!auto) msg.textContent = 'Önce bir masaya otur.'; return; }
     arrangeAuto = auto;
-    $('arrangeBtn').disabled = true;
+    ARRANGE_BTNS.forEach(b => { $(b).disabled = true; });
     msg.textContent = auto ? 'Yeniden diziliyor…' : 'Düzenleniyor…';
     chrome.tabs.sendMessage(st.tabId, { type: 'arrange', groups: lay.groups }).catch(() => {});
     clearTimeout(arrangeWait);
     arrangeWait = setTimeout(() => {
       arrangeWait = null;
-      $('arrangeBtn').disabled = false;
+      ARRANGE_BTNS.forEach(b => { $(b).disabled = false; });
       msg.textContent = 'Oyundan cevap gelmedi. Oyun sayfasını yenileyip tekrar dene.';
     }, 2500);
     const n = { seri: 0, cift: 0, yarim: 0 };
@@ -604,7 +622,9 @@
     $('arrangeBtn').dataset.summary = [n.seri && n.seri + ' seri', n.cift && n.cift + ' çift', n.yarim && n.yarim + ' yarım per']
       .filter(Boolean).join(', ') + (lay.rest.length ? '; ' + lay.rest.length + ' boş taş sağ alta' : '');
   }
-  $('arrangeBtn').addEventListener('click', () => doArrange(false));
+  $('arrangeBtn').addEventListener('click', () => { setArrangeStyle('auto'); doArrange(false); });
+  $('arrangeCift').addEventListener('click', () => { setArrangeStyle('cift'); doArrange(false); });
+  $('arrangeSeri').addEventListener('click', () => { setArrangeStyle('seri'); doArrange(false); });
 
   // Otomatik düzenle: taş çektiğimde (ortadan ya da yerden elime yeni taş girdiyse) ve taş
   // attığımda (elimden çıkan taş yere benim attığım taş olarak düştüyse) ıstakayı yeniden diz.
@@ -651,8 +671,9 @@
     if (!res.ok && !m.hasRack) return; // ıstakası olmayan çerçeve; asıl cevabı bekle
     clearTimeout(arrangeWait);
     arrangeWait = null;
-    $('arrangeBtn').disabled = false;
-    $('arrangeMsg').textContent = res.ok ? (arrangeAuto ? 'Otomatik dizildi: ' : 'Dizildi: ') + ($('arrangeBtn').dataset.summary || 'tamam') : res.why;
+    ARRANGE_BTNS.forEach(b => { $(b).disabled = false; });
+    const styleTxt = arrangeStyle === 'cift' ? ' (çiftler önce)' : arrangeStyle === 'seri' ? ' (seriler önce)' : '';
+    $('arrangeMsg').textContent = res.ok ? (arrangeAuto ? 'Otomatik dizildi' : 'Dizildi') + styleTxt + ': ' + ($('arrangeBtn').dataset.summary || 'tamam') : res.why;
   });
   chrome.storage.local.get('overlayOn').then(({ overlayOn: v }) => {
     overlayOn = v !== false;
