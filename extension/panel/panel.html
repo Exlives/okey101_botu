@@ -10,7 +10,7 @@
   <header>
     <h1>Okey Asistan</h1>
     <div class="head-right">
-      <label class="tog" title="İşlek taşları ve atılacak taşı oyundaki ıstakanın üstünde işaretle"><input type="checkbox" id="overlayOn"> Oyunda göster</label>
+      <label class="tbtn" title="İşlek taşları ve atılacak taşı oyundaki ıstakanın üstünde işaretle"><input type="checkbox" id="overlayOn"> Oyunda göster</label>
       <span id="status" class="status off">Masa bekleniyor</span>
       <button id="reload" type="button" class="icon-btn" title="Paneli yenile">⟳</button>
     </div>
@@ -20,9 +20,9 @@
     <details class="card shortcuts" id="shortcutsCard">
       <summary>Kısayollar <span id="shortcutsSummary" class="muted small"></span></summary>
       <p class="muted small">Oyunda (ya da panele tıkladıktan sonra) tuşa basınca çalışır; basmazsan hiçbir şey yapmaz. Sohbete yazarken devreye girmez.</p>
-      <label class="tog sc"><input type="checkbox" id="scSpace"> <kbd>Space</kbd> sıra sendeyken önerilen yerden çek, çektikten sonra AT yazan taşı at</label>
-      <label class="tog sc"><input type="checkbox" id="scEnter"> <kbd>Enter</kbd> Aç / İşle: perleri aç, işlenebilenleri işle</label>
-      <label class="tog sc"><input type="checkbox" id="scShift"> <kbd>Shift</kbd> ıstakayı düzenle: 1. basış normal, 2. seri önce, 3. çift önce</label>
+      <div class="sc"><label class="tbtn"><input type="checkbox" id="scSpace"> Space</label><span>Sıra sendeyken önerilen yerden çek, çektikten sonra AT yazan taşı at</span></div>
+      <div class="sc"><label class="tbtn"><input type="checkbox" id="scEnter"> Enter</label><span>Aç / İşle: perleri aç, işlenebilenleri işle</span></div>
+      <div class="sc"><label class="tbtn"><input type="checkbox" id="scShift"> Shift</label><span>Istakayı düzenle: 1. basış normal, 2. seri önce, 3. çift önce</span></div>
     </details>
     <section id="empty" class="card">
       <p>Altınstar'da bir 101 masasına otur. El başladığında taşların burada görünecek.</p>

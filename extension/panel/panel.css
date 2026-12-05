@@ -238,5 +238,23 @@ summary { cursor: pointer; font-size: 13px; font-weight: 600; }
 /* Kısayollar kartı */
 .shortcuts summary { cursor: pointer; font-weight: 700; font-size: 13px; }
 .shortcuts p { margin: 8px 0 6px; }
-.shortcuts .sc { display: flex; align-items: center; gap: 6px; margin: 5px 0; font-size: 12px; }
-kbd { display: inline-block; min-width: 42px; text-align: center; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--line); border-bottom-width: 2px; background: var(--bg); font: 600 11px system-ui, sans-serif; color: var(--text); }
+.shortcuts .sc { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 12px; color: var(--muted); }
+.shortcuts .sc .tbtn { min-width: 72px; justify-content: center; }
+/* Aç / kapa butonu: kapalıyken kırmızı, açıkken yeşil yanar */
+.tbtn {
+  position: relative; display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 11px 4px 9px; border-radius: 999px; cursor: pointer; user-select: none;
+  font: 700 12px/16px system-ui, Segoe UI, sans-serif; letter-spacing: .02em;
+  color: #ff9a92; background: rgba(229, 51, 42, .12); border: 1px solid rgba(229, 51, 42, .75);
+  transition: background .15s, border-color .15s, color .15s, box-shadow .15s;
+}
+.tbtn::before {
+  content: ""; width: 8px; height: 8px; border-radius: 50%; flex: none;
+  background: #e5332a; box-shadow: 0 0 6px 1px rgba(229, 51, 42, .8);
+}
+.tbtn input { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; }
+.tbtn:hover { background: rgba(229, 51, 42, .2); }
+.tbtn:has(input:checked) { color: #8ff0b6; background: rgba(31, 179, 90, .14); border-color: rgba(31, 179, 90, .85); box-shadow: 0 0 8px rgba(31, 179, 90, .25); }
+.tbtn:has(input:checked)::before { background: #2bd46e; box-shadow: 0 0 7px 1px rgba(43, 212, 110, .9); }
+.tbtn:has(input:checked):hover { background: rgba(31, 179, 90, .22); }
+.tbtn:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
