@@ -11,7 +11,8 @@ Altınstar'daki 101 Okey masasını izleyen Chrome/Edge uzantısı. Yan panelde 
 - **rakip bitişe yakın uyarısı:** her rakibin masaya kaç taş koyduğunu sayar, açmış bir rakibin elinde 6 ya da daha az taş kaldıysa uyarır. Açtıysan perde olmayan yüksek taşları önce attırır (el biterse elinde kalanların toplamı ceza yazılır). Bitişe yakın olan senden sonraki oyuncuysa ona yarayacak taşı vermemeye daha çok dikkat eder. Eli baştan izlemediyse (oyun ortasında bağlandıysa) bu uyarıyı vermez.
 - **bütün rakipler:** atılan taşlar bölümünde her rakip için açıp açmadığı (seri / çift), elinde tahminen kaç taş kaldığı, yerden topladığı taşlar ve bolca attığı renk yazar. 101'de attığın taşı sadece senden sonraki oyuncu alabildiği için atma önerisinde risk hesabı yine ona göre yapılır.
 - **okeyi saklama:** okeysiz de açabiliyorsan okeyi perlere koymamanı, elde tutmanı söyler; ıstakayı dizerken okeyi ayrı bırakır. Açmak için okey gerekiyorsa bunu belirtir. Açtıktan sonra okeyi masaya işlemek bitişi hızlandırmıyorsa okeyi son taş olarak atmak için saklamanı önerir (okeyle bitmek iki kat yazar).
-- açmaya hazırsan "Açabilirsin!" uyarısı; açtıysan masaya işleyebileceğin taşlar
+- açmaya hazırsan yeşil çerçeveli "Açabilirsin!" uyarısı; açtıysan masaya işleyebileceğin taşlar
+- **Aç / İşle butonu:** sıra sendeyken ve taşını çektikten sonra "Açabilirsin!" kutusunda **Aç** butonu çıkar. Basınca perlerini masaya açar (seriyle açabiliyorsan seri, değilse çift; okeyi saklaman öneriliyorsa okeyi elde tutar), ardından sunucunun işlenebilir dediği taşları masadaki perlere işler. Açtıktan sonra "Masaya işleyebileceğin" kutusunda **İşle** butonu aynı işi yapar. Okey hiçbir zaman işlenmez, elde en az bir taş bırakılır. Oyunun kendi "Hepsini Aç" ve pere ekleme fonksiyonlarını kullanır, her hamleyi sunucu denetler; kabul edilmeyen hamle panelde yazar. Taş atmayı sana bırakır.
 - **bitiş:** açtıktan sonra elinde kaç boşta taş kaldığını ve bitmek için en az kaç doğru taş gerektiğini gösterir. Sonraki çekişte bitme ihtimalini ve hangi taşlar gelirse biteceğini yazar. Elindeki taşlarla bitebiliyorsan "Bitebilirsin!" der ve son olarak hangi taşı atacağını (okeyle bitiş dahil) önerir. Bitişe yakınken, atınca bitme ihtimalini en yüksek tutan taşı tercih eder.
 - masadaki perler ve kimin açtığı
 - seri açma puanın (x / 101) veya çift sayın (x / 5)
@@ -37,9 +38,9 @@ Uzantıyı yeniden yükledikten sonra oyun sayfasını yenilemene gerek yok. Uza
 
 ## Nasıl çalışıyor
 
-Oyun masayı canvas'a çizdiği için taşlar sayfadan okunamıyor. Bunun yerine uzantı, oyunun sunucuyla konuştuğu WebSocket mesajlarını dinliyor ve çözüyor. Sunucuya hiçbir şey göndermiyor.
+Oyun masayı canvas'a çizdiği için taşlar sayfadan okunamıyor. Bunun yerine uzantı, oyunun sunucuyla konuştuğu WebSocket mesajlarını dinliyor ve çözüyor. Kendi başına sunucuya hiçbir şey göndermiyor; sadece sen Aç / İşle butonuna basınca oyunun kendi açma ve işleme fonksiyonlarını çağırıyor.
 
-Oyunun üstündeki işaretler için uzantı, oyunun ıstaka nesnesini yakalayıp taşların ekrandaki yerini okuyor ve canvas'ın üstüne tıklamayı engellemeyen çerçeveler koyuyor. Bu kısım oyunun iç yapısına bağlı. Oyun güncellenirse işaretler kayabilir ya da görünmeyebilir. O durumda kutuyu kapat, panel çalışmaya devam eder.
+Aç / İşle butonu dışında uzantı oyunda hamle yapmaz. Oyunun üstündeki işaretler için uzantı, oyunun ıstaka nesnesini yakalayıp taşların ekrandaki yerini okuyor ve canvas'ın üstüne tıklamayı engellemeyen çerçeveler koyuyor. Bu kısım oyunun iç yapısına bağlı. Oyun güncellenirse işaretler kayabilir ya da görünmeyebilir. O durumda kutuyu kapat, panel çalışmaya devam eder.
 
 | Dosya | Görev |
 |---|---|

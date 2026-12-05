@@ -6,7 +6,8 @@
 //    ortasında enjekte edildiyse ıstakayı ilk yeni taştan (parent zinciriyle) buluruz.
 // Taş kimliği oyunun taş tablosunda (okeyModel.tileMap) ve protokoldeki kimlikle aynı. Ekrandaki yerini PIXI getBounds()
 // verir; canvas'ın sayfadaki yerine çevirip üstüne tıklamayı engellemeyen kutular çiziyoruz.
-// Hiçbir şey göndermiyor, oyunun durumunu değiştirmiyor.
+// İşaretler hiçbir şey göndermiyor. Sadece paneldeki "Aç" / "İşle" butonuna basınca oyunun kendi
+// açma ve işleme fonksiyonları (Hepsini Aç'ın kullandığı) çağrılıyor; sunucu her hamleyi denetliyor.
 (function () {
   'use strict';
   // Devralma: uzantı güncellenince sayfadaki eski kopyayı durdur, yakaladığı ıstakayı al.
@@ -226,16 +227,133 @@
     return { ok: true, groups: clean.length };
   }
 
+  // --- Aç / işle ---
+  // Oyunun modeli (rack.okeyModel = okey101Model):
+  //  addTableSets(perler, ok, hata)            — "Hepsini Aç" butonunun kullandığı çağrı; per = { tiles: [taş] }
+  //  addToTableSet(per, "BEGINNING"|"END", taş, ok, hata)
+  //  replaceJokerInTableSet(per, okey, [taş], ok, hata)
+  //  changeTableSet(per, yeniDeğer, ok, hata)  — bu el masaya koyduğun (henüz kesinleşmemiş) pere ekleme
+  //  okeyActionHints.hintsForTiles             — sunucunun ipuçları: ıstakadaki hangi taş hangi pere işlenir
+  let laying = false;
+  const sleep = ms => new Promise(res => setTimeout(res, ms));
+  function gameCall(fn) {
+    return new Promise(resolve => {
+      let done = false;
+      const fin = v => { if (!done) { done = true; clearTimeout(t); resolve(v); } };
+      const t = setTimeout(() => fin({ ok: false, why: 'oyundan cevap gelmedi' }), 5000);
+      try {
+        fn(() => fin({ ok: true }), e => fin({ ok: false, why: String((e && (e.message || e.code || e.error)) || e || 'reddedildi') }));
+      } catch (e) { fin({ ok: false, why: e && e.message }); }
+    });
+  }
+  function rackIds(r) {
+    const ids = new Set();
+    for (const t of r.itemByTile.keys()) { const id = idOf(r, t); if (id != null) ids.add(id); }
+    return ids;
+  }
+  function tileOf(m, id) {
+    const tm = m.tileMap;
+    if (!tm) return null;
+    if (typeof tm.getTileById === 'function') return tm.getTileById(id) || null;
+    return null;
+  }
+  const isJokerTile = t => { try { return typeof t.getValue === 'function' && t.getValue() === 'joker'; } catch (e) { return false; } };
+  function tableSet(m, id) {
+    if (m.tableSetMap instanceof Map && m.tableSetMap.has(id)) return m.tableSetMap.get(id);
+    return (m.tableSets || []).find(s => s && s.id === id) || null;
+  }
+
+  async function lay(sets, work) {
+    const r = findRack();
+    const m = r && r.okeyModel;
+    if (!m || typeof m.addTableSets !== 'function') return { ok: false, why: 'Oyunun açma fonksiyonu bulunamadı. Oyun sayfasını yenileyip tekrar dene.' };
+    if (m.currentPlayer != null && m.myPlayerIndex != null && m.currentPlayer !== m.myPlayerIndex) return { ok: false, why: 'Sıra sende değil.' };
+    let laid = 0, worked = 0;
+    const errors = [];
+    // 1) Perleri aç (hepsi tek seferde: açarken 101 / 5 çift bir arada sayılır)
+    const groups = (Array.isArray(sets) ? sets : []).filter(g => Array.isArray(g) && g.length);
+    if (groups.length) {
+      const have = rackIds(r);
+      if (groups.some(g => g.some(id => !have.has(id)))) return { ok: false, why: 'Perlerin taşları ıstakada bulunamadı. Panelde ⟳ ile yenile.' };
+      const ts = groups.map(g => ({ tiles: g.map(id => tileOf(m, id)) }));
+      if (ts.some(s => s.tiles.some(t => !t))) return { ok: false, why: 'Taşlar oyunun taş tablosunda bulunamadı.' };
+      const res = await gameCall((ok, err) => m.addTableSets(ts, ok, err));
+      if (!res.ok) return { ok: false, why: 'Oyun açmayı kabul etmedi: ' + res.why };
+      laid = groups.length;
+      await sleep(900); // sunucu masayı ve yeni ipuçlarını göndersin
+    }
+    // 2) İşle: sunucunun ipuçlarındaki taşları masadaki perlere koy (okey hariç, en az bir taş elde kalsın)
+    if (work) {
+      const failed = new Set();
+      for (let step = 0; step < 14; step++) {
+        const rr = findRack() || r;
+        const have = rackIds(rr);
+        if (have.size <= 1) break;
+        const hints = m.okeyActionHints && m.okeyActionHints.hintsForTiles;
+        if (!(hints instanceof Map) || !hints.size) break;
+        let act = null;
+        for (const [tid, list] of hints) {
+          if (failed.has(tid) || !have.has(tid)) continue;
+          const tile = tileOf(m, tid);
+          if (!tile || isJokerTile(tile)) continue;
+          for (const h of list || []) {
+            if (!h) continue;
+            if (h.joker != null && h.targetSet != null) { act = { kind: 'joker', tid, tile, set: tableSet(m, h.targetSet), joker: tileOf(m, typeof h.joker === 'object' ? h.joker.id : h.joker) }; }
+            else if (h.target != null) { act = { kind: 'add', tid, tile, set: tableSet(m, h.target), pos: h.position === 'Head' ? 'BEGINNING' : 'END' }; }
+            if (act && act.set && (act.kind === 'add' || act.joker)) break;
+            act = null;
+          }
+          if (act) break;
+        }
+        if (!act) break;
+        let res;
+        if (act.kind === 'joker') res = await gameCall((ok, err) => m.replaceJokerInTableSet(act.set, act.joker, [act.tile], ok, err));
+        else {
+          res = await gameCall((ok, err) => m.addToTableSet(act.set, act.pos, act.tile, ok, err));
+          // Bu el açtığın per henüz kesinleşmediyse oyun ekleme yerine peri değiştiriyor
+          if (!res.ok && act.set.val && typeof m.changeTableSet === 'function') {
+            const nv = act.pos === 'BEGINNING' ? act.set.val.withPrepended(act.tile) : act.set.val.withAppended(act.tile);
+            res = await gameCall((ok, err) => m.changeTableSet(act.set, nv, ok, err));
+          }
+        }
+        if (res.ok) { worked++; await sleep(700); }
+        else { failed.add(act.tid); errors.push(res.why); }
+      }
+    }
+    try { if (typeof r.validateRack === 'function') r.validateRack(); } catch (e) { /* yoksay */ }
+    return { ok: true, laid, worked, errors: errors.slice(0, 3) };
+  }
+
+  async function onLay(e) {
+    if (stopped || e.source !== window || !e.data || e.data.__okeyLay !== 1) return;
+    if (!findRack()) { if (window !== window.top) return; }
+    let res;
+    if (laying) res = { ok: false, why: 'Önceki işlem sürüyor.' };
+    else {
+      laying = true;
+      try { res = await lay(e.data.sets, !!e.data.work); } catch (err) { res = { ok: false, why: 'Hata: ' + (err && err.message) }; }
+      laying = false;
+    }
+    if (res.ok || findRack() || window === window.top) {
+      try {
+        const o = location.origin;
+        window.postMessage({ __okeyLayResult: 1, res, hasRack: !!findRack() }, o && o !== 'null' ? o : '*');
+      } catch (err) { /* yoksay */ }
+    }
+  }
+
   window.addEventListener('message', onArrange);
   window.addEventListener('message', onMarks);
+  window.addEventListener('message', onLay);
   try {
     window.__okeyOverlayCtl = {
-      version: 3,
+      version: 4,
       take: () => ({ rack, lastItem, marks }),
       stop: () => {
         stopped = true;
         window.removeEventListener('message', onArrange);
         window.removeEventListener('message', onMarks);
+        window.removeEventListener('message', onLay);
         clear();
         if (layer) layer.remove();
       }

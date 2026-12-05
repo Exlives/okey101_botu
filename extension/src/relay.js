@@ -43,9 +43,10 @@
     try {
       if (e.source !== window || !e.data || typeof e.data !== 'object') return;
       const d = e.data;
-      if (d.__okeyArrangeResult !== 1 && d.__okeyAsistan !== 1) return;
+      if (d.__okeyArrangeResult !== 1 && d.__okeyLayResult !== 1 && d.__okeyAsistan !== 1) return;
       if (!current()) { stop(); return; }
       if (d.__okeyArrangeResult === 1) send({ type: 'arrangeResult', res: d.res, hasRack: d.hasRack });
+      else if (d.__okeyLayResult === 1) send({ type: 'layResult', res: d.res, hasRack: d.hasRack });
       else send({ type: 'state', state: d.state });
     } catch (err) { /* yoksay */ }
   }
@@ -58,6 +59,7 @@
         if (msg.type === 'ping') post({ __okeyAsistanPing: 1 });
         else if (msg.type === 'overlay') post({ __okeyOverlay: 1, marks: msg.marks });
         else if (msg.type === 'arrange') post({ __okeyArrange: 1, groups: msg.groups });
+        else if (msg.type === 'lay') post({ __okeyLay: 1, sets: msg.sets, work: !!msg.work });
       } catch (err) { /* yoksay */ }
     });
   } catch (e) { /* bağlam geçersiz */ }

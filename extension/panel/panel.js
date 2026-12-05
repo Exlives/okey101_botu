@@ -145,6 +145,7 @@
         ? a.current.pts + ' puanlık perin var (' + a.target + ' gerekiyor). Aşağıdaki perleri aç.'
         : a.current.pairs + ' çiftin var (' + a.pairTarget + ' gerekiyor).';
       lb.replaceChildren(b, s);
+      if (canLayNow(a)) lb.append(layButton('Aç', 'Perlerini masaya açar, sonra işleyebileceğin taşları işler', () => doLay(st, a, true)));
     } else if (a.layable && a.layable.length) {
       lb.hidden = false;
       const b = document.createElement('b');
@@ -154,6 +155,7 @@
         el.title += ' — ' + d.how;
         return el;
       }));
+      if (canLayNow(a)) lb.append(layButton('İşle', 'Bu taşları masadaki perlere işler (okey hariç)', () => doLay(st, a, false)));
     } else lb.hidden = true;
 
     // Önceki oyuncunun yerdeki taşı (sıra bende TAKE değilken de bilgi olarak)
@@ -579,6 +581,65 @@
     pushOverlay();
   }
   setInterval(pushOverlay, 2000);
+
+  // Aç / işle: oyunun kendi açma ("Hepsini Aç") ve işleme fonksiyonlarını çağırır. Sadece sıra
+  // sendeyken ve taşını çektikten sonra. Sunucu her hamleyi kendisi denetler.
+  let layWait = null;
+  function canLayNow(a) { return a.isMyTurn && a.phase && a.phase !== 'TAKE'; }
+  function layButton(text, title, fn) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn primary laybtn';
+    btn.textContent = layWait ? 'Bekle…' : text;
+    btn.title = title;
+    btn.disabled = !!layWait;
+    btn.addEventListener('click', fn);
+    return btn;
+  }
+  // Açılacak perler: seriyle açabiliyorsam seriler (çift ile karışık açılamaz), değilse çiftler.
+  // Açtıktan sonra elde yeni per oluştuysa onlar da açılır (seri açtıysam seri, çift açtıysam çift).
+  function setsToLay(st, a) {
+    const seriOk = a.mode !== 'cift' && a.current.pts >= a.target;
+    const useSeri = a.opened ? a.mode !== 'cift' : seriOk;
+    const lay = window.OkeyEngine.rackLayout(st, Object.assign({}, a, { preferPairs: !useSeri }));
+    if (!lay) return [];
+    const kind = useSeri ? 'seri' : 'cift';
+    return lay.groups.filter((g, i) => lay.kinds[i] === kind);
+  }
+  function doLay(st, a, open) {
+    const msg = $('layMsg');
+    if (layWait || !st || st.tabId == null) return;
+    let sets = [];
+    try { sets = open || a.opened ? setsToLay(st, a) : []; } catch (e) { console.error(e); }
+    if (open && !sets.length) { msg.hidden = false; msg.textContent = 'Açılacak per bulunamadı.'; return; }
+    msg.hidden = false;
+    msg.textContent = open ? 'Açılıyor…' : 'İşleniyor…';
+    chrome.tabs.sendMessage(st.tabId, { type: 'lay', sets, work: true }).catch(() => {});
+    layWait = setTimeout(() => {
+      layWait = null;
+      msg.textContent = 'Oyundan cevap gelmedi. Oyun sayfasını yenileyip tekrar dene.';
+      if (last) render(last);
+    }, 20000);
+    if (last) render(last);
+  }
+  chrome.runtime.onMessage.addListener(m => {
+    if (!m || m.type !== 'layResult' || !layWait) return;
+    const res = m.res || {};
+    if (!res.ok && !m.hasRack) return;
+    clearTimeout(layWait);
+    layWait = null;
+    const msg = $('layMsg');
+    msg.hidden = false;
+    if (!res.ok) msg.textContent = res.why || 'Oyun kabul etmedi.';
+    else {
+      const parts = [];
+      if (res.laid) parts.push(res.laid + ' per açıldı');
+      if (res.worked) parts.push(res.worked + ' taş işlendi');
+      msg.textContent = (parts.join(', ') || 'İşlenecek taş yok') + (res.errors && res.errors.length ? ' (kabul edilmeyen: ' + res.errors.join('; ') + ')' : '') + '. Şimdi taşını at.';
+    }
+    setTimeout(() => { if (!layWait) msg.hidden = true; }, 8000);
+    if (last) render(last);
+  });
 
   // Istakayı düzenle: perler/çiftler/yarım perler soldan, işe yaramayanlar sağ alt köşeye
   let arrangeWait = null;
