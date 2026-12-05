@@ -833,6 +833,18 @@
     chrome.storage.local.set({ spaceTake });
     if (lastMarks) { lastMarks.marks.space = spaceTake; pushOverlay(); }
   });
+  // Panel odaktayken Space / Enter: oyuna ilet (panele tıklayınca kısayollar yine çalışsın).
+  // Buton ya da kutu odakta kalsa bile Space/Enter onu tetiklemesin.
+  document.addEventListener('keydown', e => {
+    const enter = e.code === 'Enter' || e.code === 'NumpadEnter';
+    if ((e.code !== 'Space' && !enter) || !spaceTake) return;
+    const tg = e.target;
+    if (tg && (tg.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName || '') && tg.type !== 'checkbox')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.repeat || !last || last.tabId == null) return;
+    chrome.tabs.sendMessage(last.tabId, { type: 'key', key: enter ? 'enter' : 'space' }).catch(() => {});
+  }, true);
   $('overlayOn').addEventListener('change', e => {
     overlayOn = e.target.checked;
     chrome.storage.local.set({ overlayOn });
