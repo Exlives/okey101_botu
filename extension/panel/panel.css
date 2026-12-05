@@ -10,7 +10,8 @@
   --c1: #d1312c;   /* kırmızı */
   --c2: #1f6fd6;   /* mavi */
   --c3: #d99a00;   /* sarı */
-  --accent: #1a8f4c;
+  --accent: #3f8a63;
+  --accent-soft: rgba(63, 138, 99, .12);
   --warn: #b25b00;
 }
 @media (prefers-color-scheme: dark) {
@@ -22,7 +23,8 @@
     --line: #333336;
     --tile: #f3eddc;
     --tile-edge: #b9ae94;
-    --accent: #3cc47a;
+    --accent: #7fb89a;
+    --accent-soft: rgba(127, 184, 154, .10);
     --warn: #f0a24a;
   }
 }
@@ -114,12 +116,12 @@ main { padding: 10px; display: grid; gap: 10px; }
 .pile .who b { color: var(--text); }
 
 .small { font-size: 12px; }
-.advice { border-color: var(--accent); }
+.advice { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
 .advice-main { display: flex; gap: 12px; align-items: center; }
 .advice-main .tile { width: 40px; height: 54px; font-size: 22px; }
 .advice-title { font-size: 16px; font-weight: 700; }
 .take { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: var(--bg); font-size: 13px; display: flex; gap: 8px; align-items: center; }
-.take.yes { outline: 2px solid var(--accent); }
+.take.yes { outline: 1px solid var(--accent); }
 .take b { white-space: nowrap; }
 .risk, .warn { margin-top: 10px; font-size: 12px; padding: 6px 10px; border-radius: 8px; background: var(--bg); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .risk b, .warn b { white-space: nowrap; }
@@ -129,10 +131,11 @@ main { padding: 10px; display: grid; gap: 10px; }
 .lvl.yüksek { color: var(--c1); }
 .warn { outline: 2px solid var(--c1); }
 .risk.last { outline: 2px solid var(--warn); }
-.risk.finish { outline: 2px solid var(--accent); }
-.risk.finish.now { background: var(--accent); color: #fff; }
+.risk.finish { outline: 1px solid var(--accent); }
+.risk.finish.now { background: var(--accent-soft); color: var(--text); }
+.risk.finish.now b { color: var(--accent); }
 .risk.finish .tiles { display: inline-flex; align-items: flex-start; }
-.risk.open { outline: 2px solid var(--accent); }
+.risk.open { outline: 1px solid var(--accent); background: var(--accent-soft); }
 .risk.open b { color: var(--accent); }
 .laybtn { margin: 0 0 0 auto; padding: 4px 14px; }
 .laymsg { margin-top: 6px; }
@@ -178,7 +181,7 @@ main { padding: 10px; display: grid; gap: 10px; }
 h2.sub { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 .pairs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .pair { display: flex; gap: 2px; padding: 3px; border-radius: 6px; background: var(--bg); }
-.pair.ready { outline: 2px solid var(--accent); }
+.pair.ready { outline: 1px solid var(--accent); }
 .pairs .note { flex-basis: 100%; }
 .tile.wildcell { opacity: .55; border-style: dashed; }
 /* Kalan taşlar tablosu: 4 renk × 13 sayı */
@@ -217,10 +220,10 @@ h2.sub { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line);
 
 .arrange { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
 .arrange .btn { margin-top: 0; }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; padding: 6px 12px; }
+.btn.primary { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; padding: 6px 12px; }
 .btn.primary:disabled { opacity: .5; cursor: default; }
 .btn:disabled { opacity: .5; cursor: default; }
-.btn.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; box-shadow: 0 0 8px rgba(31, 179, 90, .35); }
+.btn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .recent { margin: 8px 0 0; padding-left: 18px; font: 11px/1.5 ui-monospace, Consolas, monospace; color: var(--muted); max-height: 260px; overflow: auto; }
 .recent b { color: var(--text); font-weight: 600; }
 summary { cursor: pointer; font-size: 13px; font-weight: 600; }
@@ -231,8 +234,8 @@ summary { cursor: pointer; font-size: 13px; font-weight: 600; }
 .laygroup { display: inline-flex; gap: 2px; }
 /* Okeyle çift: ters dönmüş taş + soru işaretli taş */
 .tile.back {
-  background: repeating-linear-gradient(45deg, #1d6b45 0 4px, #24834f 4px 8px);
-  border-color: #134d31; outline: 2px solid var(--accent); outline-offset: 1px;
+  background: repeating-linear-gradient(45deg, #34574a 0 4px, #3e6656 4px 8px);
+  border-color: #2a4339; outline: 1px solid var(--accent); outline-offset: 1px;
 }
 .tile.qmark { color: var(--muted); border-style: dashed; }
 /* Kısayollar kartı */
@@ -245,18 +248,18 @@ summary { cursor: pointer; font-size: 13px; font-weight: 600; }
   position: relative; display: inline-flex; align-items: center; gap: 6px;
   padding: 4px 11px 4px 9px; border-radius: 999px; cursor: pointer; user-select: none;
   font: 700 12px/16px system-ui, Segoe UI, sans-serif; letter-spacing: .02em;
-  color: #ff9a92; background: rgba(229, 51, 42, .12); border: 1px solid rgba(229, 51, 42, .75);
+  color: #d98a84; background: rgba(229, 51, 42, .08); border: 1px solid rgba(229, 51, 42, .5);
   transition: background .15s, border-color .15s, color .15s, box-shadow .15s;
 }
 .tbtn::before {
   content: ""; width: 8px; height: 8px; border-radius: 50%; flex: none;
-  background: #e5332a; box-shadow: 0 0 6px 1px rgba(229, 51, 42, .8);
+  background: #c95a52; box-shadow: none;
 }
 .tbtn input { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; }
-.tbtn:hover { background: rgba(229, 51, 42, .2); }
-.tbtn:has(input:checked) { color: #8ff0b6; background: rgba(31, 179, 90, .14); border-color: rgba(31, 179, 90, .85); box-shadow: 0 0 8px rgba(31, 179, 90, .25); }
-.tbtn:has(input:checked)::before { background: #2bd46e; box-shadow: 0 0 7px 1px rgba(43, 212, 110, .9); }
-.tbtn:has(input:checked):hover { background: rgba(31, 179, 90, .22); }
+.tbtn:hover { background: rgba(229, 51, 42, .14); }
+.tbtn:has(input:checked) { color: var(--accent); background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 70%, transparent); }
+.tbtn:has(input:checked)::before { background: var(--accent); box-shadow: none; }
+.tbtn:has(input:checked):hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .tbtn:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .laygroup.pairgroup { padding: 2px; border-radius: 6px; outline: 2px solid #f5c518; box-shadow: 0 0 8px rgba(245, 197, 24, .45); }
 /* Sıra kartı + kazanma tahmini */
@@ -266,5 +269,5 @@ summary { cursor: pointer; font-size: 13px; font-weight: 600; }
 .win b { font-size: 17px; min-width: 42px; text-align: right; }
 .win-bar { width: 54px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
 .win-bar span { display: block; height: 100%; border-radius: 3px; background: currentColor; }
-.win.hi { color: #2bd46e; } .win.mid { color: var(--warn); } .win.lo { color: #ff7a70; }
+.win.hi { color: var(--accent); } .win.mid { color: var(--warn); } .win.lo { color: #ff7a70; }
 .win .win-label { color: var(--muted); }
