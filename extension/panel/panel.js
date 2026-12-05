@@ -514,6 +514,7 @@
     const p1 = Math.round(r.p1 * 100), p2 = Math.round(r.p2 * 100);
     $('rank1').textContent = '%' + p1; $('rank1').className = cls(p1);
     $('rank2').textContent = '%' + p2; $('rank2').className = cls(p2);
+    $('rank2Item').hidden = r.rank < 2;
     $('rankInfo').textContent = r.left ? (r.left === 1 ? 'son el' : r.left + ' el kaldı') + ' · şu an ' + r.rank + '.' : 'maç bitti · ' + r.rank + '.';
     const pts = r.totals.map((v, i) => (i === r.me ? 'Sen' : (st.names && st.names[i]) || ('Oyuncu ' + i)) + ': ' + v).join(', ');
     box.title = 'Maç bittiğinde 1. ve 2. olma ihtimalin (tahmini). ' + r.played + '/' + r.total + ' el oynandı. Puanlar: ' + pts +
