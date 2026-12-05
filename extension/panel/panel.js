@@ -205,7 +205,7 @@
       rest.forEach(d => {
         const s = document.createElement('span');
         s.className = 'alt';
-        s.append(tileEl(d.tile, okey, { small: true }));
+        s.append(withLeft(tileEl(d.tile, okey, { small: true }), d.tile, a));
         if (d.danger) s.append(document.createTextNode('⚠'));
         else if (d.opp) {
           const dot = document.createElement('span');
@@ -225,7 +225,7 @@
       ub.append(document.createTextNode('İşine yaramayanlar:'));
       const row = document.createElement('span');
       row.className = 'tiles';
-      useless.forEach(t => row.append(tileEl(t, okey, { small: true })));
+      useless.forEach(t => row.append(withLeft(tileEl(t, okey, { small: true }), t, a)));
       ub.append(row);
     } else if (a.mode !== 'seri') {
       ub.textContent = 'Boşta taş yok, bütün taşların pere, çifte ya da yarım pere giriyor.';
@@ -240,9 +240,10 @@
       const row = document.createElement('span');
       row.className = 'tiles';
       helpers.forEach(x => {
-        const el = tileEl(fromKey(x.key), okey, { small: true });
-        el.title += ' — +' + x.gain + ' ' + (x.unit || 'puan') + ', oyunda ' + x.live + ' adet';
-        row.append(el);
+        const ft = fromKey(x.key);
+        const el = tileEl(ft, okey, { small: true });
+        el.title += ' — +' + x.gain + ' ' + (x.unit || 'puan');
+        row.append(withLeft(el, ft, a));
       });
       h.append(row);
     }
@@ -376,6 +377,22 @@
       row.append(tiles, pts);
       box.append(row);
     }
+  }
+
+  // Taşın altına oyunda kaç tane kaldığını nokta olarak ekle (kalan taşlar tablosundaki gibi)
+  function withLeft(el, t, a) {
+    const w = document.createElement('span');
+    w.className = 'tw';
+    w.append(el);
+    if (t && !t.joker && t.color != null && a && a.live) {
+      const left = a.live[t.color * 13 + t.num - 1] || 0;
+      const pips = document.createElement('span');
+      pips.className = 'pips';
+      for (let i = 0; i < left; i++) { const p = document.createElement('i'); p.className = 'pip'; pips.append(p); }
+      w.append(pips);
+      el.title += ' — oyunda ' + left + ' kaldı';
+    }
+    return w;
   }
 
   function tileEl(t, okey, opts) {

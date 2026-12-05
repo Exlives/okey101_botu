@@ -155,6 +155,9 @@ main { padding: 10px; display: grid; gap: 10px; }
 .alt { display: flex; align-items: center; gap: 4px; }
 #helpers, #useless { margin-top: 8px; }
 #helpers .tiles, #useless .tiles { display: inline-flex; vertical-align: middle; margin-left: 4px; }
+/* Öneri kartındaki taşların altında: oyunda kaç tane kaldı */
+.tw { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; }
+.tw .pips { display: flex; gap: 2px; height: 4px; color: var(--text); opacity: .7; }
 #useless:empty { display: none; }
 .melds { display: grid; gap: 6px; }
 .meld { display: flex; align-items: center; gap: 6px; }
