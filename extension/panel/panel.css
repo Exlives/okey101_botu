@@ -258,3 +258,4 @@ summary { cursor: pointer; font-size: 13px; font-weight: 600; }
 .tbtn:has(input:checked)::before { background: #2bd46e; box-shadow: 0 0 7px 1px rgba(43, 212, 110, .9); }
 .tbtn:has(input:checked):hover { background: rgba(31, 179, 90, .22); }
 .tbtn:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.laygroup.pairgroup { padding: 2px; border-radius: 6px; outline: 2px solid #f5c518; box-shadow: 0 0 8px rgba(245, 197, 24, .45); }

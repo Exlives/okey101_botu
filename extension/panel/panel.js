@@ -169,7 +169,9 @@
           row.className = 'laygroups';
           groups.forEach(g => {
             const gr = document.createElement('span');
-            gr.className = 'tiles laygroup';
+            const pr = g.length === 2 && (a.mode === 'cift' || a.pairLayOk);
+            gr.className = 'tiles laygroup' + (pr ? ' pairgroup' : '');
+            if (pr) gr.title = 'Çift: masaya çift olarak konur (Enter ya da Aç)';
             g.forEach(id => gr.append(tileEl(byId.get(id), okey, { small: true })));
             row.append(gr);
           });
@@ -636,6 +638,7 @@
     else if (a.isMyTurn && a.phase !== 'TAKE' && best && (!best.danger || best.finishLast) && best.tile.id != null) marks.discard = best.tile.id;
     // Bitebiliyorsam ve perler henüz açılmadıysa Space ile atma: önce Aç / İşle
     try { marks.lay = enterLay(st, a); } catch (e) { marks.lay = null; }
+    marks.pairs = layPairIds(st, a);
     marks.holdDiscard = !!(a.finish && a.finish.canFinishNow && (st.hand || []).filter(Boolean).length > 1);
     // Sıra bende ve çekme aşamasındaysam: yerden mi alayım ortadan mı çekeyim
     if (a.isMyTurn && a.phase === 'TAKE') marks.take = a.take && a.take.take ? 'discard' : 'bank';
@@ -676,6 +679,15 @@
     const keep = d0 && d0.tile && (!d0.danger || d0.finishLast) ? d0.tile.id : null;
     const first = ((st.takenBy && st.mySeat != null && st.takenBy[st.mySeat]) || []).filter(Boolean).map(t => t.id);
     return { sets, keep, first };
+  }
+  // Açtıysam masaya çift olarak konabilecek taşlar (çift açtım ya da seri açtım ve masada açılmış çift var)
+  function layPairIds(st, a) {
+    if (!a || !a.opened || !(a.mode === 'cift' || a.pairLayOk)) return [];
+    let groups = [];
+    try { groups = window.OkeyEngine.layPlan(st, a).groups; } catch (e) { return []; }
+    const byId = new Map((st.hand || []).filter(Boolean).map(t => [t.id, t]));
+    const isPair = g => g.length === 2 && (() => { const [x, y] = g.map(id => byId.get(id)); return x && y && (x.joker || y.joker || (x.color === y.color && x.num === y.num)); })();
+    return [].concat(...groups.filter(isPair));
   }
   // Enter ile Aç / İşle: panel o an Aç ya da İşle butonu gösterecekse isteği oyuna önceden gönder
   function enterLay(st, a) {

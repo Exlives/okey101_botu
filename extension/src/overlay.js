@@ -90,14 +90,15 @@
     if (b.dataset.kind !== kind) {
       b.dataset.kind = kind;
       const red = kind === 'danger';
-      const color = red ? '#e5332a' : kind === 'take-discard' ? '#1f7ae0' : kind === 'take-bank' ? '#f5c518' : '#1fb35a';
+      const yellow = kind === 'take-bank' || kind === 'pair';
+      const color = red ? '#e5332a' : kind === 'take-discard' ? '#1f7ae0' : yellow ? '#f5c518' : '#1fb35a';
       b.style.cssText = 'position:fixed;box-sizing:border-box;border-radius:6px;pointer-events:none;' +
         'border:3px solid ' + color + ';box-shadow:0 0 0 1px rgba(255,255,255,.8),0 0 10px ' + color + ';';
       const tag = b.firstChild;
-      tag.textContent = red ? 'İŞLEK' : kind === 'take-bank' ? 'BURADAN ÇEK' : kind === 'take-discard' ? 'YERDEN AL' : 'AT';
+      tag.textContent = red ? 'İŞLEK' : kind === 'take-bank' ? 'BURADAN ÇEK' : kind === 'take-discard' ? 'YERDEN AL' : kind === 'pair' ? 'ÇİFT' : 'AT';
       tag.style.cssText = 'position:absolute;left:50%;top:-11px;transform:translateX(-50%);' +
         'font:700 10px/14px system-ui,Segoe UI,sans-serif;padding:0 5px;border-radius:7px;white-space:nowrap;' +
-        'color:' + (kind === 'take-bank' ? '#222' : '#fff') + ';background:' + color + ';letter-spacing:.03em;';
+        'color:' + (yellow ? '#222' : '#fff') + ';background:' + color + ';letter-spacing:.03em;';
     }
     return b;
   }
@@ -171,6 +172,8 @@
     if (r) {
       for (const id of marks.danger) want.set(id, 'danger');
       if (marks.discard != null && !want.has(marks.discard)) want.set(marks.discard, 'discard');
+      // Masaya çift olarak konabilecek taşlar (çift açtıysam ya da seri açtım ve masada çift var)
+      for (const id of marks.pairs || []) if (!want.has(id)) want.set(id, 'pair');
     }
     if (!want.size) return;
 
@@ -434,7 +437,7 @@
   window.addEventListener('message', onPanelKey);
   try {
     window.__okeyOverlayCtl = {
-      version: 11,
+      version: 12,
       take: () => ({ rack, lastItem, marks }),
       stop: () => {
         stopped = true;
@@ -472,6 +475,7 @@
       on: !!d.on,
       danger: Array.isArray(d.danger) ? d.danger : [],
       discard: d.discard != null ? d.discard : null,
+      pairs: Array.isArray(d.pairs) ? d.pairs : [],
       take: d.take === 'bank' || d.take === 'discard' ? d.take : null,
       space: !!d.space,
       enter: !!d.enter,
