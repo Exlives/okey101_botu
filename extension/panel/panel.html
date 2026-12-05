@@ -82,10 +82,16 @@
           <label class="tog" title="Taş çektiğinde (ortadan ya da yerden) ve taş attığında ıstakayı yeniden diz"><input type="checkbox" id="autoArrange" checked> Çekince ve atınca otomatik düzenle</label>
           <span id="arrangeMsg" class="muted small"></span>
         </div>
-        <h2>Seri perlerin <span id="meldPts" class="muted"></span></h2>
-        <div id="melds" class="melds"></div>
-        <h2 class="sub">Çift perlerin <span id="pairCount" class="muted"></span></h2>
-        <div id="pairs" class="pairs"></div>
+        <div class="meld-cols">
+          <div class="meld-col">
+            <h2>Seri perlerin <span id="meldPts" class="muted"></span></h2>
+            <div id="melds" class="melds"></div>
+          </div>
+          <div class="meld-col pair-col">
+            <h2>Çift perlerin <span id="pairCount" class="muted"></span></h2>
+            <div id="pairs" class="pairs"></div>
+          </div>
+        </div>
       </section>
 
       <section class="card" id="partialCard" hidden>
