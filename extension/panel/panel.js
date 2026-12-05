@@ -118,7 +118,9 @@
 
     // İşlek taş uyarısı: masadaki perlere işlenen taşları atma
     const wb = $('warnBox');
-    const dangers = a.dangerTiles || [];
+    // Bitişte son taş olarak atılacak işlek taş uyarıda gösterilmez (el bittiği için ceza yok)
+    const lastD = a.discards && a.discards[0] && a.discards[0].finishLast ? a.discards[0].key : null;
+    const dangers = (a.dangerTiles || []).filter(d => lastD == null || d.tile.color * 13 + d.tile.num - 1 !== lastD);
     if (dangers.length) {
       wb.hidden = false;
       const b = document.createElement('b');
@@ -146,16 +148,52 @@
         : a.current.pairs + ' çiftin var (' + a.pairTarget + ' gerekiyor).';
       lb.replaceChildren(b, s);
       if (canLayNow(a)) lb.append(layButton('Aç', 'Perlerini masaya açar, sonra işleyebileceğin taşları işler', () => doLay(st, a, true)));
-    } else if (a.layable && a.layable.length) {
-      lb.hidden = false;
-      const b = document.createElement('b');
-      b.textContent = 'Masaya işleyebileceğin:';
-      lb.replaceChildren(b, ...a.layable.map(d => {
-        const el = tileEl(d.tile, okey, { small: true });
-        el.title += ' — ' + d.how;
-        return el;
-      }));
-      if (canLayNow(a)) lb.append(layButton('İşle', 'Bu taşları masadaki perlere işler (okey hariç)', () => doLay(st, a, false)));
+    } else if (a.opened) {
+      // Açtıktan sonra: elde yeni per oluştuysa onu da aç, masaya işlenebilenleri işle
+      let groups = [];
+      try { groups = window.OkeyEngine.layPlan(st, a).groups; } catch (e) { console.error(e); }
+      const inG = new Set([].concat(...groups));
+      const byId = new Map(st.hand.filter(Boolean).map(t => [t.id, t]));
+      const d0 = a.discards && a.discards[0];
+      const keepId = d0 && d0.finishLast ? d0.tile.id : null; // bitişte atılacak son taş işlenmez
+      const work = (a.layable || []).filter(d => !inG.has(d.tile.id) && d.tile.id !== keepId);
+      if (!groups.length && !work.length) lb.hidden = true;
+      else {
+        lb.hidden = false;
+        lb.className = 'risk open';
+        lb.replaceChildren();
+        if (groups.length) {
+          const b = document.createElement('b');
+          b.textContent = 'Kalan taşlarını da aç:';
+          const row = document.createElement('span');
+          row.className = 'laygroups';
+          groups.forEach(g => {
+            const gr = document.createElement('span');
+            gr.className = 'tiles laygroup';
+            g.forEach(id => gr.append(tileEl(byId.get(id), okey, { small: true })));
+            row.append(gr);
+          });
+          const line = document.createElement('div');
+          line.className = 'layline';
+          line.append(b, row);
+          lb.append(line);
+        }
+        if (work.length) {
+          const b = document.createElement('b');
+          b.textContent = 'Masaya işleyebileceğin:';
+          const line = document.createElement('div');
+          line.className = 'layline';
+          line.append(b, ...work.map(d => {
+            const el = tileEl(d.tile, okey, { small: true });
+            el.title += ' — ' + d.how;
+            return el;
+          }));
+          lb.append(line);
+        }
+        if (canLayNow(a)) lb.append(groups.length
+          ? layButton(work.length ? 'Aç ve işle' : 'Aç', 'Yeni perlerini masaya açar, sonra işleyebileceğin taşları işler (okey hariç, elde atacak taş kalır)', () => doLay(st, a, true))
+          : layButton('İşle', 'Bu taşları masadaki perlere işler (okey hariç)', () => doLay(st, a, false)));
+      }
     } else lb.hidden = true;
 
     // Önceki oyuncunun yerdeki taşı (sıra bende TAKE değilken de bilgi olarak)
