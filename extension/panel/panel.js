@@ -598,14 +598,7 @@
   }
   // Açılacak perler: seriyle açabiliyorsam seriler (çift ile karışık açılamaz), değilse çiftler.
   // Açtıktan sonra elde yeni per oluştuysa onlar da açılır (seri açtıysam seri, çift açtıysam çift).
-  function setsToLay(st, a) {
-    const seriOk = a.mode !== 'cift' && a.current.pts >= a.target;
-    const useSeri = a.opened ? a.mode !== 'cift' : seriOk;
-    const lay = window.OkeyEngine.rackLayout(st, Object.assign({}, a, { preferPairs: !useSeri }));
-    if (!lay) return [];
-    const kind = useSeri ? 'seri' : 'cift';
-    return lay.groups.filter((g, i) => lay.kinds[i] === kind);
-  }
+  function setsToLay(st, a) { return window.OkeyEngine.layPlan(st, a).groups; }
   function doLay(st, a, open) {
     const msg = $('layMsg');
     if (layWait || !st || st.tabId == null) return;

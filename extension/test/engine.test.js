@@ -425,6 +425,63 @@ t('okey saklanacaksa atma önerisi okeysiz dizilime göre: sarı 8-9 yarım per,
   const lay = E.rackLayout(st, a);
   assert.ok(lay.rest.includes(top.id));
 });
+t('kendi kendine oynatma: Aç bütün eli açmaz, atılacak taş elde kalır', () => {
+  const st = state('S1 K1 J M1', { openStates: { 0: 'normal' }, tableSets: [{ id: 1, tiles: T('Y10 Y11 Y12 Y13') }] });
+  const p = E.layPlan(st);
+  const n = p.groups.reduce((x, g) => x + g.length, 0);
+  assert.ok(n === 3, 'üç taş açılmalı, biri atılmalı: ' + JSON.stringify(p));
+});
+t('kendi kendine oynatma: atılacak taş işlek olsa bile açılacak perler 101 altına düşmez', () => {
+  const tbl = [{ id: 1, tiles: T('K2 K3 K4 K5') }]; // kırmızı 6 işlek
+  const st = state('Y3 K6 S7 Y7 Y1 K8 K7 Y7 Y5 S13 S11 S3 S7 K9 M3 K9 Y1 S12 M5 K5 M8 Y8', { okey: { color: 3, num: 12 },
+    indicator: { id: 999, joker: false, color: 3, num: 11 }, tableSets: tbl, tableTiles: tbl[0].tiles, openStates: { 2: 'normal' } });
+  const a = E.advise(st);
+  assert.ok(a.current.pts >= 101);
+  const p = E.layPlan(st, a);
+  const byId = new Map(st.hand.map(t => [t.id, t]));
+  const pts = p.groups.reduce((x, g) => x + E.bestMelds(E.normalize(g.map(id => byId.get(id))).counts, 0).pts, 0);
+  assert.ok(p.kind === 'seri' && pts >= 101, 'açılan ' + pts);
+});
+t('kendi kendine oynatma: yerden alınan taşla "bitebilirsin" sadece elde atacak taş kalıyorsa', () => {
+  const tbl = [{ id: 1, tiles: T('Y10 Y11 Y12 Y13') }];
+  const st = state('J M4', { currentPlayer: 0, phase: 'TAKE', openStates: { 0: 'normal' }, tableSets: tbl, tableTiles: tbl[0].tiles,
+    piles: { 3: [{ id: 700, joker: false, color: 0, num: 4 }] }, lastDiscard: { player: 3, tile: { id: 700, joker: false, color: 0, num: 4 } } });
+  const a = E.advise(st);
+  assert.ok(a.take && !a.take.take, 'siyah 4 alınmamalı (üçü açılırsa atacak taş kalmaz): ' + (a.take && a.take.why));
+});
+t('kendi kendine oynatma: aynı taştan iki tane varsa AT boştaki kopyaya, açarken yerden alınan kopya açılır', () => {
+  // iki siyah 2: biri siyah 1-2-3 serisinde, diğeri boşta
+  const st = state('S1 S2 S3 S2 K5 K6 K7 M9 M10 M11 Y12 Y13 K12 M4 Y7 S9 K1 M13 Y3 S11 K10', { currentPlayer: 1, phase: 'TAKE' });
+  const a = E.advise(st);
+  const lay = E.rackLayout(st, a);
+  const s2 = st.hand.filter(t => t.color === 0 && t.num === 2).map(t => t.id);
+  const best = a.discards.find(d => d.tile.color === 0 && d.tile.num === 2);
+  if (best) assert.ok(lay.rest.includes(best.tile.id), 'önerilen siyah 2 boştaki kopya olmalı');
+  // yerden alınan kopya pere girsin
+  const st2 = Object.assign({}, st, { takenBy: { 0: [st.hand.find(t => t.id === s2[1])] } });
+  const lay2 = E.rackLayout(st2, E.advise(st2));
+  assert.ok(lay2.groups.some(g => g.includes(s2[1])), 'yerden alınan siyah 2 perde olmalı');
+});
+t('kendi kendine oynatma: tek gerçek taş + iki okey en düşük yorumla sayılır', () => {
+  assert.strictEqual(melds('M10 J J').pts, 27); // en düşük yorum: 8-9-10 (10-11-12 = 33 değil)
+  assert.strictEqual(melds('M2 J J').pts, 6);
+});
+t('kendi kendine oynatma: elde sadece okey kaldıysa okeyi attırır', () => {
+  const tbl = [{ id: 1, tiles: T('Y10 Y11 Y12 Y13') }];
+  const r = E.advise(state('J J', { openStates: { 0: 'normal' }, tableSets: tbl, tableTiles: tbl[0].tiles }));
+  assert.ok(r.discards.length && r.discards[0].tile.joker, JSON.stringify(r.discards));
+  assert.ok(r.reason.includes('okey'));
+});
+t('kendi kendine oynatma: yerden alınan taş sadece okeyle pere giriyorsa okey saklanmaz, taş açılır', () => {
+  // okeysiz 101 var (okey saklanır) ama yerden alınan kırmızı 8 sadece kırmızı 8-okey-kırmızı 10 ile pere girer
+  const k8 = { id: 900, joker: false, color: 1, num: 8 };
+  const st = state('K10 K11 K12 K13 M11 M12 M13 S11 S12 S13 J S2 Y5 M1 K3 Y8 S6 M4 Y1 K6 K9', { okey: { color: 3, num: 6 } });
+  st.hand.push(k8);
+  st.hand = st.hand.filter(t => !(t.color === 1 && t.num === 9));
+  st.takenBy = { 0: [k8] };
+  const p = E.layPlan(st);
+  assert.ok(p.groups.some(g => g.includes(900)), 'yerden alınan kırmızı 8 açılmalı: ' + JSON.stringify(p));
+});
 t('yerdeki taş: sadece benden önceki oyuncunun attığı taşa bakılır', () => {
   const hand = 'K5 K5 M9 M9 S13 S13 Y2 K10 K11 K12 S3 M7 Y10 S6 M1 Y8 K3 S11 M4 Y12 K7';
   const tile = { id: 500, joker: false, color: 2, num: 13 };

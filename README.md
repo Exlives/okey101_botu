@@ -58,9 +58,12 @@ Aç / İşle butonu dışında uzantı oyunda hamle yapmaz. Oyunun üstündeki i
 ```
 node extension/test/core.test.js
 node extension/test/engine.test.js
+node extension/test/selfplay.js 200 1
 ```
 
 Çekirdek testleri, canlı masadan yakalanan gerçek mesaj baytlarını kullanıyor.
+
+`selfplay.js [el sayısı] [tohum]` dört botu motorun önerileriyle birbirine karşı oynatır (kurallar: 106 taş, 101 / 5 çift açış, yerden alınan taş o el açılmalı, masadaki per türü sabit). Her hamlede motoru gerçek kurallarla karşılaştırır: geçersiz açış, 101 altı açış, yerden alınıp kullanılamayan taş, kaçırılan ya da yanlış işlek, kaybolan taş, boş taş varken perdeki taşı atma önerisi gibi tutarsızlıkları örnek elle listeler.
 
 ## Bilinen eksikler
 
