@@ -10,8 +10,8 @@
   --c1: #d1312c;   /* kırmızı */
   --c2: #1f6fd6;   /* mavi */
   --c3: #d99a00;   /* sarı */
-  --accent: #3f8a63;
-  --accent-soft: rgba(63, 138, 99, .12);
+  --accent: #a07d22;
+  --accent-soft: rgba(160, 125, 34, .12);
   --warn: #b25b00;
 }
 @media (prefers-color-scheme: dark) {
@@ -23,8 +23,8 @@
     --line: #333336;
     --tile: #f3eddc;
     --tile-edge: #b9ae94;
-    --accent: #7fb89a;
-    --accent-soft: rgba(127, 184, 154, .10);
+    --accent: #c9a24a;
+    --accent-soft: rgba(201, 162, 74, .10);
     --warn: #f0a24a;
   }
 }
@@ -234,8 +234,8 @@ summary { cursor: pointer; font-size: 13px; font-weight: 600; }
 .laygroup { display: inline-flex; gap: 2px; }
 /* Okeyle çift: ters dönmüş taş + soru işaretli taş */
 .tile.back {
-  background: repeating-linear-gradient(45deg, #34574a 0 4px, #3e6656 4px 8px);
-  border-color: #2a4339; outline: 1px solid var(--accent); outline-offset: 1px;
+  background: repeating-linear-gradient(45deg, #5a4a26 0 4px, #6a582e 4px 8px);
+  border-color: #43381d; outline: 1px solid var(--accent); outline-offset: 1px;
 }
 .tile.qmark { color: var(--muted); border-style: dashed; }
 /* Kısayollar kartı */
