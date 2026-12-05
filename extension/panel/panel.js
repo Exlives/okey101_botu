@@ -500,6 +500,30 @@
       (f.open ? 'Açtın' : 'Açmadın') + ', bitişe ~' + f.need + ' doğru taş' +
       (f.oppOpen ? ', ' + f.oppOpen + ' rakip açtı' : '') + ', ortada ~' + Math.round(f.rounds) + ' tur kaldı.';
   }
+  // Maç sonu sıralaması: overlay.js oyunun puan tablosunu okuyup yollar
+  let lastScores = null;
+  function renderRank(st, a) {
+    const box = $('rankBox');
+    let r = null;
+    if (lastScores && Date.now() - lastScores.at < 10 * 60 * 1000 && window.OkeyEngine && window.OkeyEngine.standings) {
+      try { r = window.OkeyEngine.standings(lastScores, st, a); } catch (e) { console.error(e); }
+    }
+    if (!r || !r.total) { box.hidden = true; return; }
+    box.hidden = false;
+    const cls = p => (p >= 50 ? 'hi' : p >= 20 ? 'mid' : 'lo');
+    const p1 = Math.round(r.p1 * 100), p2 = Math.round(r.p2 * 100);
+    $('rank1').textContent = '%' + p1; $('rank1').className = cls(p1);
+    $('rank2').textContent = '%' + p2; $('rank2').className = cls(p2);
+    $('rankInfo').textContent = r.left ? (r.left === 1 ? 'son el' : r.left + ' el kaldı') + ' · şu an ' + r.rank + '.' : 'maç bitti · ' + r.rank + '.';
+    const pts = r.totals.map((v, i) => (i === r.me ? 'Sen' : (st.names && st.names[i]) || ('Oyuncu ' + i)) + ': ' + v).join(', ');
+    box.title = 'Maç bittiğinde 1. ve 2. olma ihtimalin (tahmini). ' + r.played + '/' + r.total + ' el oynandı. Puanlar: ' + pts +
+      '. Düşük puan iyidir; süren el için kazanma tahminin kullanılır.';
+  }
+  chrome.runtime.onMessage.addListener(m => {
+    if (!m || m.type !== 'scores' || !m.scores) return;
+    lastScores = m.scores;
+    if (last) render(last);
+  });
   function render(st) {
     const has = st && (st.inRound || (st.hand && st.hand.length));
     const fresh = st && Date.now() - (st.receivedAt || 0) < 5 * 60 * 1000;
@@ -537,6 +561,7 @@
     // Öneri ve perler
     const advice = renderAdvice(st);
     renderWin(advice);
+    renderRank(st, advice);
     sendOverlay(st, advice);
     maybeAutoArrange(st);
     renderMelds(st, advice);

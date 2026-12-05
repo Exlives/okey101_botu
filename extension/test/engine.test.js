@@ -630,5 +630,18 @@ t('hız: 22 taş < 300 ms', () => {
   E.advise(state('K1 K2 K3 K4 K5 S5 M5 Y5 S6 S7 S8 M8 M9 M10 Y10 Y11 Y12 K12 K13 S13 J F'));
   assert.ok(Date.now() - t0 < 300);
 });
+t('maç sonu: puan tablosundan 1./2. olma ihtimali', () => {
+  const st = { mySeat: 1, playerCount: 4, inRound: true, hand: [{}] };
+  // Önde, 4 el kalmış: 1. olma ihtimali yüksek, ihtimaller toplamı ≤ 1
+  const a = E.standings({ rounds: [[404, -202, 404, 404], [0, 0, 0, 0]], total: 5, me: 1 }, st, { win: { p: 0.2 }, opened: false, opponents: [] });
+  assert.strictEqual(a.played, 1); assert.strictEqual(a.left, 4); assert.strictEqual(a.rank, 1);
+  assert.ok(a.p1 > 0.5 && a.p1 + a.p2 <= 1, JSON.stringify(a));
+  // Çok geride, son el: 1. olamaz
+  const b = E.standings({ rounds: [[-202, 600, 0, 0]], total: 2, me: 1 }, st, { win: { p: 0.1 }, opened: false, opponents: [] });
+  assert.ok(b.p1 === 0 && b.rank === 4, JSON.stringify(b));
+  // Maç bitti: kesin sonuç
+  const c = E.standings({ rounds: [[10, -5, 20, 30]], total: 1, me: 1 }, { mySeat: 1, playerCount: 4 }, null);
+  assert.strictEqual(c.p1, 1);
+});
 
 console.log(`\n${ok} test geçti.`);

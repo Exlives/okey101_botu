@@ -543,6 +543,88 @@
     return { p: 1 / (1 + Math.exp(-z)), f };
   }
 
+  // ---------- Maç sonu sıralaması ----------
+  // Puan tablosundan (biten ellerin puanları) ve kalan el sayısından, maç bittiğinde 1. ve 2. olma
+  // ihtimalini Monte Carlo ile tahmin eder. 101'de düşük puan iyidir. Süren el için senin bitirme
+  // ihtimalin (res.win.p) ve kimin açtığı kullanılır; sonraki eller için herkes eşit sayılır.
+  // Ceza modeli kaba: biten -101 (okeyle/çiftle bitişte ×2), açmayan 202, açan elinde kalanlar.
+  function rng(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function standings(scores, st, res, sims) {
+    if (!scores || !Array.isArray(scores.rounds)) return null;
+    const me = scores.me != null ? scores.me : st && st.mySeat;
+    let rows = scores.rounds.filter(r => Array.isArray(r) && r.length);
+    const n = Math.max(st && st.playerCount || 0, ...rows.map(r => r.length), 2);
+    if (me == null || me < 0 || me >= n) return null;
+    // Henüz oynanmamış / süren el satırları (hepsi boş ya da 0) sayılmaz
+    const played = r => r.some(v => v != null && v !== 0);
+    while (rows.length && !played(rows[rows.length - 1])) rows = rows.slice(0, -1);
+    rows = rows.filter(played);
+    const totals = Array.from({ length: n }, (_, i) => rows.reduce((s, r) => s + (r[i] || 0), 0));
+    const inRound = !!(st && (st.inRound || (st.hand && st.hand.length)));
+    const total = scores.total || rows.length + (inRound ? 1 : 0);
+    const left = Math.max(0, total - rows.length);
+    const rankOf = (t, rnd) => {
+      let better = 0, ties = 0;
+      for (let i = 0; i < n; i++) if (i !== me) { if (t[i] < t[me]) better++; else if (t[i] === t[me]) ties++; }
+      let r = better;
+      for (let k = 0; k < ties; k++) if (rnd() < 0.5) r++;
+      return r + 1;
+    };
+    // Süren elde kim açtı (açan kesin 202 yemez)
+    const openNow = Array.from({ length: n }, () => null);
+    if (inRound && res) {
+      openNow[me] = !!res.opened;
+      (res.opponents || []).forEach(p => { if (p.seat >= 0 && p.seat < n) openNow[p.seat] = !!p.opened; });
+    }
+    const pMeNow = res && res.win ? res.win.p : 1 / n;
+    const R = rng(1234567 + totals.reduce((s, v, i) => s + v * (i + 3), 0) + left * 101 + Math.round(pMeNow * 1000));
+    const N = sims || 3000;
+    let first = 0, second = 0;
+    const t = new Array(n);
+    for (let s = 0; s < N; s++) {
+      for (let i = 0; i < n; i++) t[i] = totals[i];
+      for (let h = 0; h < left; h++) {
+        const cur = h === 0 && inRound;
+        // Kim bitirdi (%10 kimse bitiremez, taşlar biter)
+        let winner = -1;
+        const u = R();
+        if (cur) {
+          const pm = Math.min(0.97, pMeNow);
+          if (u < pm) winner = me;
+          else if (u < Math.max(pm, 0.9)) {
+            const others = [];
+            for (let i = 0; i < n; i++) if (i !== me) others.push(i);
+            // Açmış rakiplerin bitirme şansı daha yüksek
+            const w = others.map(i => (openNow[i] ? 3 : 1));
+            let x = R() * w.reduce((a, b) => a + b, 0);
+            winner = others[others.length - 1];
+            for (let k = 0; k < others.length; k++) { x -= w[k]; if (x <= 0) { winner = others[k]; break; } }
+          }
+        } else if (u < 0.9) winner = Math.min(n - 1, Math.floor(R() * n));
+        const d = winner >= 0 && R() < 0.25 ? 2 : 1; // okeyle ya da çiftle bitiş
+        for (let i = 0; i < n; i++) {
+          if (i === winner) { t[i] -= 101 * d; continue; }
+          const opened = cur && openNow[i] ? true : R() < (cur && openNow[i] === false ? 0.45 : 0.65);
+          t[i] += opened ? Math.round((5 + R() * 85) * d) : 202 * d;
+        }
+      }
+      const r = rankOf(t, R);
+      if (r === 1) first++;
+      else if (r === 2) second++;
+    }
+    const rnow = rankOf(totals, () => 0);
+    return { p1: first / N, p2: second / N, left, total, played: rows.length, totals, me, rank: rnow };
+  }
+
   // ---------- Ana öneri ----------
   function advise(st) {
     const hand = (st.hand || []).filter(Boolean);
@@ -1170,7 +1252,7 @@
     return { kind, groups };
   }
 
-  const api = { advise, rackLayout, layPlan, bestMelds, normalize, pairInfo, fitsTable, fitsTableInfo, opponentRisk, opponentProfiles, nextSeatOf, prevSeatOf, K };
+  const api = { advise, standings, rackLayout, layPlan, bestMelds, normalize, pairInfo, fitsTable, fitsTableInfo, opponentRisk, opponentProfiles, nextSeatOf, prevSeatOf, K };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.OkeyEngine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

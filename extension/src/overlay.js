@@ -430,6 +430,51 @@
     }
     return false;
   }
+  // --- Puan durumu ---
+  // m.getScoreTable(cb): oyunun "Puan Durumu" penceresinin kullandığı istek. s.get("scores") =
+  // eller (her el oyuncu başına c[i].get("total").val), s.get("currentRound") = süren el.
+  // m.totalRounds = maçtaki el sayısı. Sadece panel açıkken (işaretler tazeyken) sorulur.
+  const getf = (o, k) => { try { return o == null ? undefined : typeof o.get === 'function' ? o.get(k) : o[k]; } catch (e) { return undefined; } };
+  const toArr = x => Array.isArray(x) ? x : x && typeof x.toArray === 'function' ? x.toArray()
+    : x && typeof x !== 'string' && typeof x[Symbol.iterator] === 'function' ? [...x] : [];
+  const totalOf = c => {
+    let v = getf(c, 'total');
+    if (v && typeof v === 'object') v = 'val' in v ? v.val : getf(v, 'val');
+    const n = typeof v === 'number' ? v : v == null || v === '' || v === '-' ? NaN : Number(v);
+    return Number.isFinite(n) ? n : null;
+  };
+  let scoreBusy = false, scoreAt = 0, scoreLogged = false;
+  function pollScores() {
+    if (stopped || scoreBusy || !marks.ts || Date.now() - marks.ts > 10000) return;
+    const r = findRack();
+    const m = r && r.okeyModel;
+    if (!m || typeof m.getScoreTable !== 'function') return;
+    scoreBusy = true;
+    scoreAt = Date.now();
+    const t = setTimeout(() => { scoreBusy = false; }, 6000);
+    try {
+      m.getScoreTable(s => {
+        clearTimeout(t);
+        scoreBusy = false;
+        try {
+          if (!s) return;
+          const rounds = toArr(getf(s, 'scores')).map(rd => toArr(rd).map(totalOf));
+          const current = toArr(getf(s, 'currentRound')).map(totalOf);
+          const total = Number(m.totalRounds);
+          const scores = {
+            rounds, current: current.length ? current : null,
+            total: Number.isFinite(total) && total > 0 ? total : null,
+            me: typeof m.myPlayerIndex === 'number' ? m.myPlayerIndex : null,
+            at: Date.now()
+          };
+          if (!scoreLogged) { scoreLogged = true; console.info('[Okey Asistan] puan tablosu okundu:', JSON.stringify(scores)); }
+          const o = location.origin;
+          window.postMessage({ __okeyScores: 1, scores }, o && o !== 'null' ? o : '*');
+        } catch (err) { console.warn('[Okey Asistan] puan tablosu okunamadı:', err); }
+      });
+    } catch (err) { clearTimeout(t); scoreBusy = false; }
+  }
+
   window.addEventListener('keydown', onKey, true);
   window.addEventListener('keydown', onShiftDown, true);
   window.addEventListener('keyup', onShiftUp, true);
@@ -437,7 +482,7 @@
   window.addEventListener('message', onPanelKey);
   try {
     window.__okeyOverlayCtl = {
-      version: 12,
+      version: 13,
       take: () => ({ rack, lastItem, marks }),
       stop: () => {
         stopped = true;
@@ -484,5 +529,6 @@
       lay: d.lay && Array.isArray(d.lay.sets) ? d.lay : null,
       ts: Date.now()
     };
+    if (Date.now() - scoreAt > 15000) setTimeout(pollScores, 0);
   }
 })();
