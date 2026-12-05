@@ -877,6 +877,8 @@
     const styleTxt = arrangeStyle === 'cift' ? ' (çiftler önce)' : arrangeStyle === 'seri' ? ' (seriler önce)' : '';
     $('arrangeMsg').textContent = res.ok ? (arrangeAuto ? 'Otomatik dizildi' : 'Dizildi') + styleTxt + ': ' + ($('arrangeBtn').dataset.summary || 'tamam') : res.why;
   });
+  chrome.storage.local.get('turnNotify').then(({ turnNotify: v }) => { $('turnNotify').checked = v !== false; });
+  $('turnNotify').addEventListener('change', e => { chrome.storage.local.set({ turnNotify: e.target.checked }); });
   chrome.storage.local.get('overlayOn').then(({ overlayOn: v }) => {
     overlayOn = v !== false;
     $('overlayOn').checked = overlayOn;

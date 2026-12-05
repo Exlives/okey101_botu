@@ -3,7 +3,7 @@
   "name": "Okey Asistan",
   "version": "0.1.0",
   "description": "Altınstar 101 Okey masasını izler; elini, göstergeyi ve atılan taşları yan panelde gösterir.",
-  "permissions": ["sidePanel", "storage", "scripting", "tabs"],
+  "permissions": ["sidePanel", "storage", "scripting", "tabs", "notifications"],
   "host_permissions": ["https://*.altinstar.com/*"],
   "background": {
     "service_worker": "src/background.js"
