@@ -374,6 +374,23 @@ t('ıstaka düzeni: çiftlerden sonra kalan taşlardaki yarım perler de yan yan
   // hiçbir taş kaybolmamalı
   assert.strictEqual(lay.groups.flat().length + lay.rest.length, st.hand.length);
 });
+t('ıstaka düzeni: başka yarım pere giden taşın diğer eşi de yanına dizilir (siyah 7 · siyah 9 · kırmızı 9)', () => {
+  const st = state('S7 S9 K9 M12 M12 Y1 Y2 Y3 K4 K5 K6 M10 S13 Y11 K1 M3 S2 K12 Y8 M6 S11', { currentPlayer: 1, phase: 'TAKE' });
+  const lay = E.rackLayout(st, E.advise(st));
+  const id = (c, n) => st.hand.find(t => t.color === c && t.num === n).id;
+  const g = lay.groups.find(x => x.includes(id(0, 9)));
+  assert.ok(g && g.includes(id(0, 7)), 'siyah 7 siyah 9 ile aynı grupta olmalı: ' + JSON.stringify(lay));
+  assert.ok(g.indexOf(id(0, 7)) < g.indexOf(id(0, 9)), 'siyah 7 solda');
+  assert.ok(!lay.rest.includes(id(0, 7)));
+  assert.strictEqual(lay.groups.flat().length + lay.rest.length, st.hand.length);
+  // eşi oyunda kalmadıysa (siyah 8'lerin ikisi de görüldü) eklenmez
+  const dead = state('S7 S9 K9 M12 M12 Y1 Y2 Y3 K4 K5 K6 M10 S13 Y11 K1 M3 S2 K12 Y8 M6 S11', {
+    currentPlayer: 1, phase: 'TAKE', piles: { 1: [{ id: 801, joker: false, color: 0, num: 8 }, { id: 802, joker: false, color: 0, num: 8 }] }
+  });
+  const lay2 = E.rackLayout(dead, E.advise(dead));
+  const s7 = dead.hand.find(t => t.color === 0 && t.num === 7).id;
+  assert.ok(lay2.rest.includes(s7), 'tamamlanamayan siyah 7 boş taş sayılmalı');
+});
 t('yerdeki taş: sadece benden önceki oyuncunun attığı taşa bakılır', () => {
   const hand = 'K5 K5 M9 M9 S13 S13 Y2 K10 K11 K12 S3 M7 Y10 S6 M1 Y8 K3 S11 M4 Y12 K7';
   const tile = { id: 500, joker: false, color: 2, num: 13 };

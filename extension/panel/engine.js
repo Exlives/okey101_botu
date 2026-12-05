@@ -882,6 +882,39 @@
         if (p.keys.some(k => !(pool.get(k) || []).length) || (p.keys[0] === p.keys[1] && pool.get(p.keys[0]).length < 2)) continue;
         groups.push(p.keys.map(k => take(k).id)); kinds.push('yarim');
       }
+      // Bir taş tek bir yarım pere girebiliyor; o pere giremeyen ama yine per olma ihtimali olan
+      // taş, eşinin bulunduğu yarım perin yanına eklenir (ör. siyah 9 kırmızı 9 ile gruba gitti,
+      // siyah 7 de siyah 8 gelirse siyah 7-8-9 olur → siyah 7 · siyah 9 · kırmızı 9).
+      const keyById = new Map(hand.filter(t => !t.joker).map(t => [t.id, K(t.color, t.num)]));
+      const lvA = (c, n) => (n >= 1 && n <= 13 ? a.live[K(c, n)] : 0);
+      const linkLive = (k, j) => {
+        const c1 = C(k), n1 = N(k), c2 = C(j), n2 = N(j);
+        if (k === j) return false;
+        if (c1 === c2) {
+          const lo = Math.min(n1, n2), hi = Math.max(n1, n2);
+          if (hi - lo === 1) return lvA(c1, lo - 1) + lvA(c1, hi + 1) > 0;
+          if (hi - lo === 2) return lvA(c1, lo + 1) > 0;
+          return false;
+        }
+        if (n1 !== n2) return false;
+        return [0, 1, 2, 3].some(x => x !== c1 && x !== c2 && lvA(x, n1) > 0);
+      };
+      for (const [k, l] of pool) {
+        while (l.length) {
+          let gi = -1, at = -1;
+          for (let g = 0; g < groups.length && gi < 0; g++) {
+            if (kinds[g] !== 'yarim' || groups[g].length >= 4) continue;
+            const idx = groups[g].findIndex(id => linkLive(k, keyById.get(id)));
+            if (idx >= 0) { gi = g; at = idx; }
+          }
+          if (gi < 0) break;
+          const j = keyById.get(groups[gi][at]);
+          const t = l.shift();
+          // Aynı renkte küçükse eşinin soluna, büyükse sağına; farklı renkse eşinin yanına
+          if (C(j) === C(k) && N(k) < N(j)) groups[gi].splice(at, 0, t.id);
+          else groups[gi].splice(at + 1, 0, t.id);
+        }
+      }
     }
     // Kullanılmayan okeyler en başa, tek başına grup
     jokers.unshift(...kept);
