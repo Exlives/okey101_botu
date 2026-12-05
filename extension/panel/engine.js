@@ -301,6 +301,13 @@
       L.splice(0, use);
       W = (W - use) % 2;
     } else if (W > 0 && (haveMelds || S.length)) W = 0; // okey bir pere eklenebilir
+    // Seri açtım ama masada açılmış çift var: elimdeki çiftleri de masaya koyabilirim
+    if (mode === 'seriPairs' && L.length > 1) {
+      const cnt = new Map();
+      for (const k of L) cnt.set(k, (cnt.get(k) || 0) + 1);
+      L = [];
+      for (const [k, c] of cnt) if (c % 2) L.push(k); // her çift masaya gider, tek kalan elde
+    }
     return { remaining: L.length + W, left: L };
   }
 
@@ -529,6 +536,10 @@
     res.threat = threats[0] || null;
     const nextThreat = profiles.find(p => p.rel === 'sonraki' && p.threat > 0) || null;
     const tableSets = st.tableSets && st.tableSets.some(s => s && s.tiles && s.tiles.length) ? st.tableSets : null;
+    // Seri açtım ve masada açılmış çift var (kim açmış olursa olsun): elimdeki çiftleri de masaya koyabilirim
+    const pairLayOk = opened && mode !== 'cift' && Object.values(st.openStates || {}).some(v => /double|pair|cift|same/i.test(v || ''));
+    res.pairLayOk = pairLayOk;
+    const finMode = pairLayOk ? 'seriPairs' : mode;
 
     // Elin şu anki hali ve her taşın görevi
     // Okey saklanacaksa (okeysiz de seriyle açabiliyorum) atma kararı okeysiz dizilime göre verilir;
@@ -540,6 +551,9 @@
     const bmD = keepEarly ? bmNoOkey : bm0;
     const cur = evaluate(base.counts, wD, ctx);
     const roles = tileRoles(base.counts, bmD, cur.partials, mode === 'cift' ? [] : cur.partialsAll);
+    // Masaya çift olarak konabilecek taşlar (seri perlerin dışında kalan çiftler)
+    const layPairKeys = new Set();
+    if (pairLayOk && bmD.left) for (let k = 0; k < 52; k++) if (bmD.left[k] >= 2) layPairKeys.add(k);
     const livePartialKeys = new Set();
     for (const p of cur.partialsAll || []) if (p.p > 0) p.keys.forEach(x => livePartialKeys.add(x));
     // Görevi olmayan taşı atmak her zaman önce gelsin (puan biriminde küçük bir öncelik)
@@ -591,7 +605,8 @@
       // Bitmiş peri bozma: atınca seri per puanı ya da çift sayısı düşüyorsa o taş perde demektir.
       // Hangi perler korunur: çift açtıysam çiftler, seri yolundaysam seriler, karmada ikisi.
       const breaksSeri = mode !== 'cift' && ev.pts < bmD.pts;
-      const breaksPair = mode !== 'seri' && ev.pairs < pi0.pairs;
+      const pairLay = layPairKeys.has(k); // masaya çift olarak konacak: atınca eşi boşta kalır
+      const breaksPair = (mode !== 'seri' && ev.pairs < pi0.pairs) || pairLay;
       const inMeld = breaksSeri || breaksPair;
       // Seri açtıktan sonra: tamamlanma ihtimali olan yarım peri bozma. Tamamlayan taşlar oyunda
       // kalmadıysa (ihtimal yok) o taş korunmaz, atılabilir.
@@ -634,8 +649,8 @@
     // Atılacak taşı seçerken sonraki çekişte bitme ihtimalini en çok artıranı öne al.
     const holding = res.isMyTurn && st.phase !== 'TAKE'; // elde fazladan taş var, birini atacağım
     if (opened) {
-      const fctx = { tableSets, mode, hintKeys, live, unseen, liveJokers };
-      const fin0 = finishInfo(base.counts, base.wild, tableSets, mode, hintKeys);
+      const fctx = { tableSets, mode: finMode, hintKeys, live, unseen, liveJokers };
+      const fin0 = finishInfo(base.counts, base.wild, tableSets, finMode, hintKeys);
       // Kalan 0 ise bütün taşlar yerleşiyor ama atacak taş lazım: bir taşı çıkarınca
       // geri kalanı yine tamamen yerleşmeli (çiftte bir çifti bozmak bitirmez).
       let zeroLast = null, zeroOk = false;
@@ -650,9 +665,9 @@
           if (!base.counts[k] || base.counts[k] <= (takenKeys.get(k) || 0)) continue;
           if (pass === 0 && (fitsTable(k, tableSets) || hintKeys.get(k) > 0)) continue;
           const cc = base.counts.slice(); cc[k]--;
-          if (finishInfo(cc, base.wild, tableSets, mode, hintKeys).remaining === 0) { zeroOk = true; zeroLast = k; }
+          if (finishInfo(cc, base.wild, tableSets, finMode, hintKeys).remaining === 0) { zeroOk = true; zeroLast = k; }
         }
-        if (!zeroOk && base.wild > 0 && finishInfo(base.counts, base.wild - 1, tableSets, mode, hintKeys).remaining === 0) { zeroOk = true; zeroLast = -1; }
+        if (!zeroOk && base.wild > 0 && finishInfo(base.counts, base.wild - 1, tableSets, finMode, hintKeys).remaining === 0) { zeroOk = true; zeroLast = -1; }
       }
       res.finish = {
         remaining: fin0.remaining,
@@ -767,7 +782,7 @@
           res.okeyNote = { kind: 'need', text: 'Açmak için okeyi kullanman gerekiyor.' };
         }
       } else if (res.finish && !res.finish.canFinishNow) {
-        const finNo = finishInfo(base.counts, base.wild - 1, tableSets, mode, hintKeys).remaining;
+        const finNo = finishInfo(base.counts, base.wild - 1, tableSets, finMode, hintKeys).remaining;
         // Okeyi elde tutup en son atmak: kalan taşlar + okey; masaya koymaktan kötü değilse sakla
         if (finNo + 1 <= res.finish.remaining) {
           res.keepOkey = mode === 'cift' ? 'cift' : 'seri';
@@ -861,7 +876,7 @@
         const c2 = counts.slice();
         let w2 = w;
         if (d === -1) w2--; else c2[d]--;
-        const f = finishInfo(c2, w2, tableSets, mode, hintKeys);
+        const f = finishInfo(c2, w2, tableSets, finMode, hintKeys);
         if (f.remaining === 0) return true;
       }
       return false;
@@ -912,6 +927,9 @@
         }
         else if (opened && mode !== 'cift' && usesTop && bm.pts > bm0.pts &&
           bm.melds.reduce((n, m) => n + m.cells.length, 0) < hand.length + 1) { take = true; why = 'Perine giriyor (+' + (bm.pts - bm0.pts) + ' puan).'; }
+        else if (pairLayOk && k >= 0 && bmD.left && bmD.left[k] === 1 && hand.length >= 2) {
+          take = true; why = 'Elindeki tek ' + ['siyah', 'kırmızı', 'mavi', 'sarı'][C(k)] + ' ' + N(k) + ' ile çift olur, masaya çift olarak koyabilirsin.';
+        }
         else if (opened && k >= 0 && fitsTable(k, tableSets)) { take = true; why = 'Masadaki pere işleyebilirsin.'; }
         else why = opened ? (mode === 'cift' ? 'Çiftine yaramıyor, elinde eşi yok.' : 'Perlerine girmiyor.') : 'Bu taşla açamıyorsun (' +
           (mode === 'cift' ? pi.pairs + ' çift' : mode === 'karma' ? bm.pts + ' puan, ' + pi.pairs + ' çift' : bm.pts + ' puan') + ').';
@@ -928,6 +946,11 @@
         seenL.add(k);
         const f = fitsTableInfo(k, tableSets) || hintFit(k);
         if (f) res.layable.push({ tile: t, how: f.how });
+      }
+      // Masada açılmış çift varsa elimdeki çiftler de masaya konabilir
+      for (const k of layPairKeys) {
+        if (res.layable.some(l => keyOf(l.tile) === k)) continue;
+        hand.filter(t => !t.joker && keyOf(t) === k).slice(0, 2).forEach(t => res.layable.push({ tile: t, how: 'çift olarak masaya', pair: true }));
       }
     }
     if (!res.drawOdds) res.drawOdds = drawOdds(base.counts.slice(), base.wild, ctx);
@@ -1061,7 +1084,20 @@
     let keepOkey = a.keepOkey;
     const pick = h => {
       const lay = rackLayout(Object.assign({}, st, { hand: h }), Object.assign({}, a, { preferPairs: !useSeri, keepOkey }));
-      return lay ? lay.groups.filter((g, i) => lay.kinds[i] === kind) : [];
+      const gs = lay ? lay.groups.filter((g, i) => lay.kinds[i] === kind) : [];
+      // Seri açtım, masada açılmış çift var: perlerin dışında kalan çiftleri de koy
+      if (a.opened && a.pairLayOk && kind === 'seri') {
+        const used = new Set([].concat(...gs));
+        const byKey = new Map();
+        for (const t of h) {
+          if (!t || t.joker || used.has(t.id)) continue;
+          const k = t.color * 13 + t.num;
+          if (!byKey.has(k)) byKey.set(k, []);
+          byKey.get(k).push(t.id);
+        }
+        for (const ids of byKey.values()) if (ids.length >= 2) gs.push(ids.slice(0, 2));
+      }
+      return gs;
     };
     const hand = (st.hand || []).filter(Boolean);
     let groups = pick(hand);
