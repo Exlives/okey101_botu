@@ -229,3 +229,9 @@ summary { cursor: pointer; font-size: 13px; font-weight: 600; }
 .layline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
 .laygroups { display: inline-flex; flex-wrap: wrap; gap: 8px; }
 .laygroup { display: inline-flex; gap: 2px; }
+/* Okeyle çift: ters dönmüş taş + soru işaretli taş */
+.tile.back {
+  background: repeating-linear-gradient(45deg, #1d6b45 0 4px, #24834f 4px 8px);
+  border-color: #134d31; outline: 2px solid var(--accent); outline-offset: 1px;
+}
+.tile.qmark { color: var(--muted); border-style: dashed; }

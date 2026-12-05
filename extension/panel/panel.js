@@ -384,11 +384,20 @@
       p.append(tileEl(t, st.okey, { small: true }), tileEl(t, st.okey, { small: true }));
       box.append(p);
     }
-    if (wild > 0) {
-      const n = document.createElement('div');
-      n.className = 'note muted small';
-      n.textContent = '+' + wild + ' çift okey ile tamamlanır (okeyi bir tek taşın eşi yaparsın).';
-      box.append(n);
+    // Okeyle yapılacak çift: ters dönmüş okey + soru işaretli taş (okey bir tek taşın eşi olur)
+    for (let i = 0; i < wild; i++) {
+      const p = document.createElement('div');
+      p.className = 'pair' + (total >= target ? ' ready' : '');
+      p.title = 'Okey ile çift: okeyi elindeki tek taşlardan birinin eşi yaparsın';
+      const back = document.createElement('div');
+      back.className = 'tile small back';
+      back.title = 'Okey (ters)';
+      const q = document.createElement('div');
+      q.className = 'tile small qmark';
+      q.textContent = '?';
+      q.title = 'Okeyin eşi olacak tek taş';
+      p.append(back, q);
+      box.append(p);
     }
   }
 
