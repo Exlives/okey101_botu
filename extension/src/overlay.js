@@ -348,15 +348,37 @@
   window.addEventListener('message', onArrange);
   window.addEventListener('message', onMarks);
   window.addEventListener('message', onLay);
+
+  // Space: sıra bende ve taş çekme aşamasındaysam panelin önerdiği yerden çek (sadece tuşa basınca).
+  // Oyunun kendi butonları: "Taş al" = takeTile(false) yerden, banka = takeTile(true) ortadan.
+  let takingAt = 0;
+  function onKey(e) {
+    if (stopped || e.code !== 'Space' || e.repeat || !marks.space || !marks.take) return;
+    const tg = e.target;
+    if (tg && (tg.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName || ''))) return; // sohbet yazarken dokunma
+    if (Date.now() - marks.ts >= 8000) return; // panel kapalı / eski öneri
+    const r = findRack();
+    const m = r && r.okeyModel;
+    if (!m || typeof m.takeTile !== 'function' || !m.allowedToTake) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (Date.now() - takingAt < 2500) return; // çift basma
+    takingAt = Date.now();
+    try {
+      m.takeTile(marks.take === 'bank', err => { takingAt = 0; console.warn('[Okey Asistan] taş çekilemedi:', err); });
+    } catch (err) { takingAt = 0; console.warn('[Okey Asistan] taş çekilemedi:', err); }
+  }
+  window.addEventListener('keydown', onKey, true);
   try {
     window.__okeyOverlayCtl = {
-      version: 6,
+      version: 7,
       take: () => ({ rack, lastItem, marks }),
       stop: () => {
         stopped = true;
         window.removeEventListener('message', onArrange);
         window.removeEventListener('message', onMarks);
         window.removeEventListener('message', onLay);
+        window.removeEventListener('keydown', onKey, true);
         clear();
         if (layer) layer.remove();
       }
@@ -384,6 +406,7 @@
       danger: Array.isArray(d.danger) ? d.danger : [],
       discard: d.discard != null ? d.discard : null,
       take: d.take === 'bank' || d.take === 'discard' ? d.take : null,
+      space: !!d.space,
       ts: Date.now()
     };
   }

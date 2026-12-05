@@ -620,9 +620,10 @@
   // Oyun sekmesindeki overlay.js 8 sn yeni bilgi gelmezse işaretleri kaldırır; bu yüzden
   // panel açıkken her 2 sn'de bir son bilgiyi yeniden yolluyoruz.
   let overlayOn = true;
+  let spaceTake = true;
   let lastMarks = null;
   function marksFor(st, a) {
-    const marks = { on: overlayOn, danger: [], discard: null, take: null };
+    const marks = { on: overlayOn, space: spaceTake, danger: [], discard: null, take: null };
     if (!a || !st || !st.hand) return marks;
     const dk = new Set((a.dangerTiles || []).map(d => d.tile.color * 13 + d.tile.num));
     for (const t of st.hand) {
@@ -802,6 +803,16 @@
     overlayOn = v !== false;
     $('overlayOn').checked = overlayOn;
     if (last) render(last);
+  });
+  chrome.storage.local.get('spaceTake').then(({ spaceTake: v }) => {
+    spaceTake = v !== false;
+    $('spaceTake').checked = spaceTake;
+    if (lastMarks) { lastMarks.marks.space = spaceTake; pushOverlay(); }
+  });
+  $('spaceTake').addEventListener('change', e => {
+    spaceTake = e.target.checked;
+    chrome.storage.local.set({ spaceTake });
+    if (lastMarks) { lastMarks.marks.space = spaceTake; pushOverlay(); }
   });
   $('overlayOn').addEventListener('change', e => {
     overlayOn = e.target.checked;
