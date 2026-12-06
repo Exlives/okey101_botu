@@ -394,12 +394,24 @@ t('okey: okeysiz de açabiliyorsam okeyi elde tut der, ıstakada okey bir perin 
   const jid = st.hand.find(t => t.joker).id;
   assert.ok(!lay.kinds.includes('okey'), 'okey ayrı grupta durmamalı');
   const gi = lay.groups.findIndex(g => g.includes(jid));
-  assert.ok(gi >= 0 && lay.kinds[gi] === 'seri' && lay.groups[gi].length === 4, JSON.stringify(lay));
-  // 13'te biten serinin başına geçer
-  assert.strictEqual(lay.groups[gi][0], jid);
+  // Boştaki iki taşla yeni bir 3'lü per kurar (mevcut perin ucuna eklemek yerine)
+  assert.ok(gi >= 0 && lay.kinds[gi] === 'seri' && lay.groups[gi].length === 3, JSON.stringify(lay));
+  assert.ok(lay.groups[gi].every(id => !lay.rest.includes(id)));
   // Aç / İşle planı okeyi masaya koymaz
   const plan = E.layPlan(st, Object.assign({}, a, { isMyTurn: true }));
   plan.groups.forEach(g => assert.ok(!g.includes(jid), 'açarken okey elde kalmalı'));
+});
+t('okey: saklanan okey boştaki iki onluyla yeni per olur, 7 perine dördüncü olmaz', () => {
+  // 2026-12-06 ekran görüntüsü: 7 7 7 + okey yerine mavi 10 · sarı 10 · okey
+  const st = state('S7 K7 M7 S13 K13 M13 Y13 S3 M3 Y3 Y8 Y9 Y10 Y11 M10 Y10 K4 Y4 K1 Y1 S12 J', { currentPlayer: 1, phase: 'TAKE' });
+  const a = E.advise(st);
+  assert.ok(a.keepOkey, 'okeysiz açabiliyor');
+  const lay = E.rackLayout(st, a);
+  const jid = st.hand.find(t => t.joker).id;
+  const g = lay.groups.find(x => x.includes(jid));
+  const keys = g.filter(id => id !== jid).map(id => st.hand.find(t => t.id === id)).map(t => t.num).sort();
+  assert.deepStrictEqual(keys, [10, 10], JSON.stringify(lay));
+  assert.strictEqual(g.length, 3);
 });
 t('okey: çift açtıktan sonra yerden okey alınca en büyük tek taşla çift olur', () => {
   const st = state('M3 S7 K12 Y2 J M8', { openStates: { 0: 'same' }, tableSets: [] });

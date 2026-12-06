@@ -1297,6 +1297,45 @@
         const start = known[0].t.num - known[0].i, end = start + ts.length - 1;
         return end < 13 ? 1 : start > 1 ? -1 : 0;
       };
+      // Önce boştaki / yarım perdeki iki taşla okeyden YENİ bir per kur (ör. mavi 10 · sarı 10 ·
+      // okey): elde kalan iki taş pere girer. En yüksek puanlı seçilir. Yoksa mevcut bir perin ucuna.
+      if (!pairsFirst) {
+        const cand = [];
+        groups.forEach((g, gi) => { if (kinds[gi] === 'yarim') g.forEach(id => cand.push({ t: byId.get(id), gi })); });
+        for (const l of pool.values()) for (const t of l) cand.push({ t, gi: -1 });
+        let best = null;
+        for (let i = 0; i < cand.length; i++) for (let j = i + 1; j < cand.length; j++) {
+          const x = cand[i].t, y = cand[j].t;
+          if (!x || !y || x.joker || y.joker) continue;
+          let ids = null, pts = 0;
+          const jid = kept[0].id;
+          if (x.num === y.num && x.color !== y.color) { ids = [x.id, y.id, jid]; pts = x.num * 3; }
+          else if (x.color === y.color) {
+            const [lo, hi] = x.num < y.num ? [x, y] : [y, x];
+            if (hi.num - lo.num === 1) {
+              if (hi.num < 13) { ids = [lo.id, hi.id, jid]; pts = lo.num * 2 + 1 + hi.num; }
+              else { ids = [jid, lo.id, hi.id]; pts = lo.num * 2 - 1 + hi.num; }
+            } else if (hi.num - lo.num === 2) { ids = [lo.id, jid, hi.id]; pts = (lo.num + 1) * 3; }
+          }
+          if (ids && (!best || pts > best.pts)) best = { ids, pts, src: [cand[i], cand[j]] };
+        }
+        if (best) {
+          kept.shift();
+          for (const c of best.src) {
+            if (c.gi >= 0) groups[c.gi] = groups[c.gi].filter(id => id !== c.t.id);
+            else { const l = pool.get(K(c.t.color, c.t.num)); l.splice(l.indexOf(c.t), 1); }
+          }
+          // Yarım perde tek taş kaldıysa boşa düşer
+          for (let g = groups.length - 1; g >= 0; g--) {
+            if (kinds[g] === 'yarim' && groups[g].length < 2) {
+              for (const id of groups[g]) { const t = byId.get(id); pool.get(K(t.color, t.num)).push(t); }
+              groups.splice(g, 1); kinds.splice(g, 1);
+            }
+          }
+          const at = kinds.lastIndexOf('seri') + 1;
+          groups.splice(at, 0, best.ids); kinds.splice(at, 0, 'seri');
+        }
+      }
       for (let g = 0; g < groups.length && kept.length; g++) {
         if (kinds[g] !== 'seri') continue;
         const f = fit(g);
