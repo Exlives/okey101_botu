@@ -667,7 +667,12 @@
     // yoksa okeyli dizilimde başka pere giden taş (ör. sarı 9 9'lu gruba) yüzünden eşi (sarı 8)
     // boşta sanılır, ıstakada ise okey ayrı durduğu için sarı 8-9 yarım per görünür.
     const bmNoOkey = !opened && base.wild > 0 && mode !== 'cift' && bm0.pts >= target ? bestMelds(base.counts, base.wild - 1) : null;
-    const keepEarly = !!(bmNoOkey && bmNoOkey.pts >= target);
+    // Son el: ben çektikten sonra ortada sıra bana bir daha gelmeyecek kadar taş kalıyor. Okeyi
+    // saklamanın (son taş olarak atıp iki kat yazdırmanın) anlamı yok: okey perlere katılır,
+    // yerden aldığım taşla birlikte açılsın ve elde ceza olarak kalmasın.
+    const endNear = (() => { const l = stackAfterMyDraw(st, players); return l != null && l <= players - 1; })();
+    res.endNear = endNear;
+    const keepEarly = !endNear && !!(bmNoOkey && bmNoOkey.pts >= target);
     const wD = keepEarly ? base.wild - 1 : base.wild;
     const bmD = keepEarly ? bmNoOkey : bm0;
     const cur = evaluate(base.counts, wD, ctx);
@@ -891,7 +896,9 @@
 
     // Okeyi saklama: okey her taşın yerine geçer ve okeyle bitmek rakiplere iki kat yazar.
     // Okeysiz de açabiliyorsam ya da açtıktan sonra okey bitişi kısaltmıyorsa elde tutulsun.
-    if (base.wild > 0) {
+    if (base.wild > 0 && endNear && !(res.finish && res.finish.canFinishNow)) {
+      res.okeyNote = { kind: 'need', text: 'Son el: okeyi saklama, perlere kat (yerden aldığın taşla birlikte açılsın; elde kalırsa ceza yazar).' };
+    } else if (base.wild > 0) {
       if (!opened) {
         const bmNo = bestMelds(base.counts, base.wild - 1);
         const piNo = pairInfo(base.counts, base.wild - 1);

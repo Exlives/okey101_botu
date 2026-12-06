@@ -369,6 +369,19 @@ t('okey: okeysiz de açabiliyorsam okeyi elde tut der, ıstakada okey ayrı duru
   const jid = st.hand.find(t => t.joker).id;
   lay.groups.slice(1).forEach(g => assert.ok(!g.includes(jid), 'okey bir pere girmemeli'));
 });
+t('okey: son elde okey saklanmaz, perlere katılır', () => {
+  // Aynı el, ama ortada 3 taş var ve taşı çektim: sıra bana bir daha gelmeyecek
+  const hand = 'K10 K11 K12 K13 M11 M12 M13 S11 S12 S13 J S2 Y5 M1 K3 Y8 S6 M4 Y1 K7 S9 Y9';
+  const st = state(hand, { stackSize: 3 });
+  const a = E.advise(st);
+  assert.ok(a.endNear && !a.keepOkey, JSON.stringify({ endNear: a.endNear, keep: a.keepOkey }));
+  assert.ok(a.okeyNote && a.okeyNote.text.includes('Son el'));
+  const lay = E.rackLayout(st, a);
+  const jid = st.hand.find(t => t.joker).id;
+  assert.ok(!lay.kinds.includes('okey') && lay.groups.some((g, i) => lay.kinds[i] === 'seri' && g.includes(jid)), lay.kinds.join(' '));
+  const plan = E.layPlan(st, a);
+  assert.ok(plan.groups.some(g => g.includes(jid)), 'okey açılacak perlerde olmalı');
+});
 t('okey: açmak için okey gerekiyorsa söyler', () => {
   const a = E.advise(state('K10 K11 K12 K13 M11 M12 M13 S8 S9 J S2 Y5 M1 K3 Y8 S6 M4 Y1 K7 Y12 K5', { currentPlayer: 1, phase: 'TAKE' }));
   assert.ok(a.current.pts >= 101);
