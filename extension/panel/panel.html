@@ -7,32 +7,22 @@
   <link rel="stylesheet" href="panel.css">
 </head>
 <body>
-  <!-- Sabit üst şerit: kaydırınca da görünür -->
-  <header class="top">
-    <div class="top-row">
-      <span id="status" class="status off" title="Bağlantı durumu">Masa bekleniyor</span>
-      <h1>Okey Asistan</h1>
-      <span class="spacer"></span>
-      <label class="tbtn icon-toggle" title="İşlek taşları ve atılacak taşı oyundaki ıstakanın üstünde işaretle"><input type="checkbox" id="overlayOn"> Oyunda</label>
-      <button id="scToggle" type="button" class="icon-btn" title="Kısayollar ve bildirim">⌨</button>
-      <button id="reload" type="button" class="icon-btn" title="Paneli yenile">⟳</button>
-    </div>
-    <div class="chips" id="chips" hidden>
-      <span class="chip turn" id="turn">–</span>
-      <span class="chip win" id="winBox" hidden title="">Bu el <b id="winVal">–</b><span class="win-bar" hidden><span id="winBar"></span></span></span>
-      <span class="chip rank" id="rankBox" hidden title="">Maç 1. <b id="rank1">–</b><span id="rank2Item"> · 2. <b id="rank2">–</b></span><span id="rankInfo" hidden></span></span>
-      <span class="chip">Ortada <b id="stack">–</b></span>
-      <span class="chip okeychip">Okey <span id="okey"></span></span>
-    </div>
-    <details class="shortcuts" id="shortcutsCard" hidden>
-      <summary>Kısayollar <span id="shortcutsSummary" class="muted small"></span></summary>
-      <p class="muted small">Oyunda (ya da panele tıkladıktan sonra) tuşa basınca çalışır; basmazsan hiçbir şey yapmaz. Sohbete yazarken devreye girmez.</p>
-      <div class="sc"><label class="tbtn"><input type="checkbox" id="scSpace"> Space</label><span>Sıra sendeyken önerilen yerden çek, çektikten sonra AT yazan taşı at</span></div>
-      <div class="sc"><label class="tbtn"><input type="checkbox" id="scEnter"> Enter</label><span>Aç / İşle: perleri aç, işlenebilenleri işle</span></div>
-      <div class="sc"><label class="tbtn"><input type="checkbox" id="scShift"> Shift</label><span>Istakayı düzenle: 1. basış otomatik, 2. seri önce, 3. çift önce</span></div>
-      <div class="sc"><label class="tbtn"><input type="checkbox" id="turnNotify"> Bildirim</label><span>Başka sekmedeyken sıra sana gelince "Sıra sende" bildirimi; oyuna dönünce kalkar</span></div>
-    </details>
+  <header class="hdr">
+    <span class="logo">8</span>
+    <div class="brand">Okey Asistan<small id="status" class="status off">Masa bekleniyor</small></div>
+    <span class="sp"></span>
+    <label class="ib tgl" title="İşlek taşları ve atılacak taşı oyundaki ıstakanın üstünde işaretle"><input type="checkbox" id="overlayOn"> Oyunda</label>
+    <button id="scToggle" type="button" class="ib" title="Kısayollar ve bildirim">⌨</button>
+    <button id="reload" type="button" class="ib" title="Paneli yenile">⟳</button>
   </header>
+  <details class="shortcuts card" id="shortcutsCard" hidden>
+    <summary>Kısayollar <span id="shortcutsSummary" class="muted small"></span></summary>
+    <p class="muted small">Oyunda (ya da panele tıkladıktan sonra) tuşa basınca çalışır; basmazsan hiçbir şey yapmaz. Sohbete yazarken devreye girmez.</p>
+    <div class="sc"><label class="tbtn"><input type="checkbox" id="scSpace"> Space</label><span>Sıra sendeyken önerilen yerden çek, çektikten sonra AT yazan taşı at</span></div>
+    <div class="sc"><label class="tbtn"><input type="checkbox" id="scEnter"> Enter</label><span>Aç / İşle: perleri aç, işlenebilenleri işle</span></div>
+    <div class="sc"><label class="tbtn"><input type="checkbox" id="scShift"> Shift</label><span>Istakayı düzenle: 1. basış otomatik, 2. seri önce, 3. çift önce</span></div>
+    <div class="sc"><label class="tbtn"><input type="checkbox" id="turnNotify"> Bildirim</label><span>Başka sekmedeyken sıra sana gelince "Sıra sende" bildirimi; oyuna dönünce kalkar</span></div>
+  </details>
 
   <main id="app">
     <section id="empty" class="card">
@@ -41,101 +31,119 @@
     </section>
 
     <div id="live" hidden>
-      <!-- Ana hamle: tek bakışta ne yapacağın -->
-      <section class="card advice hero" id="advice">
+      <!-- Masa haritası: oyuncular gerçek yerlerinde -->
+      <section class="card table" id="tableMap">
+        <div class="seat top" id="seatTop"></div>
+        <div class="seat left" id="seatLeft"></div>
+        <div class="seat right" id="seatRight"></div>
+        <div class="seat bottom" id="seatMe"></div>
+        <span id="turn" class="turnline"></span>
+        <div class="felt">
+          <div class="c">Gösterge<span id="indicator"></span></div>
+          <div class="c">Ortada<b id="stack">–</b></div>
+          <div class="c">Okey<span id="okey"></span></div>
+        </div>
+      </section>
+
+      <!-- Hamle kartı -->
+      <section class="card move" id="advice">
+        <div class="steps" id="steps"></div>
         <div class="advice-main">
           <div id="adviceTile"></div>
           <div>
-            <div class="hero-kicker" id="adviceKicker">Öneri</div>
-            <div id="adviceTitle" class="advice-title">–</div>
-            <div id="adviceWhy" class="muted small"></div>
+            <div class="kick" id="adviceKicker">Öneri</div>
+            <div id="adviceTitle" class="ttl">–</div>
+            <div id="adviceWhy" class="why"></div>
           </div>
         </div>
-        <div id="riskBox" class="risk" hidden></div>
         <div id="finishBox" class="risk finish" hidden></div>
         <div id="layBox" class="risk" hidden></div>
         <div id="layMsg" class="muted small laymsg" hidden></div>
         <div id="takeBox" class="take" hidden></div>
-        <div class="actions" id="actions" hidden>
-          <button id="spaceBtn" type="button" class="btn primary" title="Oyunda Space ile aynı: önerilen yerden çeker ya da önerilen taşı atar">At <kbd>Space</kbd></button>
+        <div class="facts" id="facts"></div>
+        <div class="cta" id="actions" hidden>
+          <button id="enterBtn" type="button" class="btn" title="Oyunda Enter ile aynı: perleri açar, işlenebilenleri işler">Aç ve işle <kbd>Enter</kbd></button>
+          <button id="spaceBtn" type="button" class="btn" title="Oyunda Space ile aynı: önerilen yerden çeker ya da önerilen taşı atar">At <kbd>Space</kbd></button>
         </div>
         <div id="alts" class="alts"></div>
-        <div class="meters">
-          <div class="meter">
-            <div class="meter-top"><span id="meterLabel">Seri</span><b id="meterVal">–</b></div>
-            <div class="bar"><span id="meterBar"></span></div>
-          </div>
-          <div class="meter">
-            <div class="meter-top"><span>Çekişte işe yarar</span><b id="oddsVal">–</b></div>
-            <div class="bar"><span id="oddsBar"></span></div>
-          </div>
+        <div id="riskBox" class="risk" hidden></div>
+        <div class="meters" hidden>
+          <span id="meterLabel"></span><b id="meterVal"></b><span id="meterBar"></span>
+          <b id="oddsVal"></b><span id="oddsBar"></span>
         </div>
       </section>
 
-      <!-- Istaka: oyundaki gibi, gruplar renkli -->
-      <section class="card rackcard">
-        <div class="rack-head">
-          <h2>Istakan <span id="handCount" class="muted"></span></h2>
+      <!-- Halka göstergeler -->
+      <section class="card gauges">
+        <div class="g" id="winBox" title="">
+          <div class="ring"><svg viewBox="0 0 54 54"><circle class="trk" cx="27" cy="27" r="23"/><circle class="arc" id="winArc" cx="27" cy="27" r="23"/></svg><b id="winVal">–</b></div>
+          <div class="l">Bu el<em>bitirme</em></div>
+        </div>
+        <div class="g" id="rankBox" title="">
+          <div class="ring"><svg viewBox="0 0 54 54"><circle class="trk" cx="27" cy="27" r="23"/><circle class="arc" id="rankArc" cx="27" cy="27" r="23"/></svg><b id="rank1">–</b></div>
+          <div class="l">Maç sonu 1.<em id="rankInfo">tablo bekleniyor</em><em id="rank2Item" hidden>2. olma <span id="rank2">–</span></em></div>
+        </div>
+        <div class="g" id="oddsBox" title="Bir sonraki çekişte işine yarayan taş gelme ihtimali">
+          <div class="ring"><svg viewBox="0 0 54 54"><circle class="trk" cx="27" cy="27" r="23"/><circle class="arc" id="oddsArc" cx="27" cy="27" r="23"/></svg><b id="oddsRing">–</b></div>
+          <div class="l">Çekişte<em>işe yarar taş</em></div>
+        </div>
+      </section>
+
+      <!-- Istaka -->
+      <section class="card rackc">
+        <div class="rh">
+          <h3>Istakan <span id="handCount"></span></h3>
           <div class="seg">
             <button id="arrangeBtn" type="button" class="on" title="Motor hangisi açmaya yakınsa onu öne alır; basınca ıstakayı dizer">Otomatik</button>
             <button id="arrangeSeri" type="button" title="Seri perleri en başa diz (bu el boyunca)">Seri</button>
             <button id="arrangeCift" type="button" title="Çiftleri en başa diz (bu el boyunca)">Çift</button>
           </div>
         </div>
-        <div id="rack" class="rack"></div>
-        <div class="legend rack-legend">
-          <span><i class="sw sw-seri"></i>seri <span id="meldPts" class="muted"></span></span>
-          <span><i class="sw sw-cift"></i>çift <span id="pairCount" class="muted"></span></span>
-          <span><i class="sw sw-yarim"></i>yarım</span>
-          <span><i class="sw sw-islek"></i>işlek</span>
+        <div class="rack" id="rack"></div>
+        <div class="rf">
+          <span class="k"><i class="k-seri"></i>seri <span id="meldPts"></span></span>
+          <span class="k"><i class="k-cift"></i>çift <span id="pairCount"></span></span>
+          <span class="k"><i class="k-yarim"></i>yarım</span>
+          <label class="sw" title="Taş çektiğinde (ortadan ya da yerden) ve taş attığında ıstakayı yeniden diz"><input type="checkbox" id="autoArrange" checked><span class="tg"></span>Oto. düzenle</label>
         </div>
-        <div class="arrange-row">
-          <label class="tbtn" title="Taş çektiğinde (ortadan ya da yerden) ve taş attığında ıstakayı yeniden diz"><input type="checkbox" id="autoArrange" checked> Çekince ve atınca otomatik düzenle</label>
-          <span id="arrangeMsg" class="muted small"></span>
-        </div>
-        <!-- eski seri / çift listeleri (sekmede) -->
+        <div id="arrangeMsg" class="muted small arrmsg"></div>
       </section>
 
-      <!-- Değişken uyarılar: sadece varsa -->
+      <!-- Uyarılar: sadece varsa -->
       <section class="notes" id="notesCard" hidden>
-        <div id="threatBox" class="warn" hidden></div>
-        <div id="okeyBox" class="risk okeynote" hidden></div>
-        <div id="pairHoldBox" class="risk okeynote" hidden></div>
-        <div id="lastBox" class="risk last" hidden></div>
-        <div id="warnBox" class="warn" hidden></div>
+        <div id="threatBox" class="alert bad" hidden></div>
+        <div id="okeyBox" class="alert warn okeynote" hidden></div>
+        <div id="pairHoldBox" class="alert warn okeynote" hidden></div>
+        <div id="lastBox" class="alert warn last" hidden></div>
+        <div id="warnBox" class="alert bad" hidden></div>
       </section>
 
-      <!-- Ayrıntılar: sekmeli -->
-      <section class="card tabcard">
-        <div class="tabs" id="tabs">
+      <!-- Ayrıntılar -->
+      <section class="card det tabcard">
+        <div class="pills" id="tabs">
           <button type="button" data-tab="tGel" class="on">Gelirse</button>
+          <button type="button" data-tab="tYarim">Yarım perler</button>
           <button type="button" data-tab="tPer">Perler</button>
-          <button type="button" data-tab="tKalan">Kalan</button>
+          <button type="button" data-tab="tKalan">Kalan taşlar</button>
           <button type="button" data-tab="tRakip">Rakipler</button>
           <button type="button" data-tab="tMasa">Masa</button>
         </div>
         <div class="pane on" id="tGel">
           <div id="helpers" class="muted small"></div>
           <div id="useless" class="muted small helpers-line"></div>
-          <div id="partialCard" hidden>
-            <h3>Yarım perlerin <span class="muted">— tamamlanma ihtimali</span></h3>
-            <div id="partials" class="partials"></div>
-          </div>
+        </div>
+        <div class="pane" id="tYarim">
+          <div id="partialCard"><div id="partials" class="partials"></div></div>
+          <div class="muted small" id="partialEmpty">Tamamlanma ihtimali olan yarım perin yok.</div>
         </div>
         <div class="pane" id="tPer">
           <div class="meld-cols">
-            <div class="meld-col">
-              <h3>Seri perlerin</h3>
-              <div id="melds" class="melds"></div>
-            </div>
-            <div class="meld-col pair-col">
-              <h3>Çift perlerin</h3>
-              <div id="pairs" class="pairs"></div>
-            </div>
+            <div class="meld-col"><h3>Seri perlerin</h3><div id="melds" class="melds"></div></div>
+            <div class="meld-col pair-col"><h3>Çift perlerin</h3><div id="pairs" class="pairs"></div></div>
           </div>
         </div>
         <div class="pane" id="tKalan">
-          <h3>Kalan taşlar <span id="liveSummary" class="muted"></span></h3>
+          <div class="muted small" id="liveSummary"></div>
           <div id="liveGrid" class="live-grid"></div>
           <div class="legend muted small">
             <span><i class="pip"></i><i class="pip"></i> 2 kaldı</span>
@@ -144,21 +152,15 @@
             <span><span class="mine-sample">7</span> elinde</span>
           </div>
         </div>
-        <div class="pane" id="tRakip">
-          <div id="piles"></div>
-        </div>
+        <div class="pane" id="tRakip"><div id="piles"></div></div>
         <div class="pane" id="tMasa">
-          <div class="kv-row">
-            <div class="kv"><span class="k">Gösterge</span><span id="indicator"></span></div>
-          </div>
-          <div id="tableCard" hidden>
-            <h3>Masadaki perler</h3>
-            <div id="table"></div>
-          </div>
+          <div id="tableCard" hidden><h3>Masadaki perler</h3><div id="table"></div></div>
           <h3>Elin</h3>
           <div id="hand" class="tiles"></div>
         </div>
       </section>
+
+      <div class="foot">Space: çek / at · Enter: aç ve işle · Shift: düzenle</div>
 
       <details class="card">
         <summary>Son mesajlar (hata ayıklama)</summary>
