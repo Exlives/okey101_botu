@@ -379,11 +379,12 @@
   // Panelde basılan tuş (panel odaktayken): aynı işi yap
   function onPanelKey(e) {
     if (stopped || e.source !== window || !e.data || e.data.__okeyKey !== 1) return;
-    if (e.data.key === 'space' || e.data.key === 'enter') doKey(e.data.key);
+    if (e.data.key === 'space' || e.data.key === 'enter') doKey(e.data.key, !!e.data.force);
   }
   // true: tuşu kullandım (oyuna geçmesin)
-  function doKey(key) {
-    if (key === 'space' ? !marks.space : !marks.enter) return false;
+  // force: paneldeki butondan (kısayol kapalı olsa da çalışır)
+  function doKey(key, force) {
+    if (!force && (key === 'space' ? !marks.space : !marks.enter)) return false;
     if (Date.now() - marks.ts >= 8000) return false; // panel kapalı / eski öneri
     const r = findRack();
     const m = r && r.okeyModel;
@@ -482,7 +483,7 @@
   window.addEventListener('message', onPanelKey);
   try {
     window.__okeyOverlayCtl = {
-      version: 13,
+      version: 14,
       take: () => ({ rack, lastItem, marks }),
       stop: () => {
         stopped = true;
