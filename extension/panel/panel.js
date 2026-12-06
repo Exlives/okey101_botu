@@ -247,24 +247,20 @@
     setRing('oddsArc', 'oddsRing', odds, '#64a8ff');
     renderMove(st, a, best);
 
-    // Alternatifler
+    // Gelirse işine yarayacak taşlar (alternatif atılacak taşların yerine)
     const alts = $('alts');
     alts.replaceChildren();
-    const rest = (a.discards || []).slice(myTurn && a.phase === 'TAKE' ? 0 : 1, 4);
-    if (rest.length) {
-      alts.append(document.createTextNode(myTurn && a.phase === 'TAKE' ? 'Çektikten sonra atılabilecek taşlar:' : 'Bunun yerine atılabilir:'));
-      rest.forEach(d => {
-        const s = document.createElement('span');
-        s.className = 'alt';
-        s.append(withLeft(tileEl(d.tile, okey, { small: true }), d.tile, a));
-        if (d.danger) s.append(document.createTextNode('⚠'));
-        else if (d.opp) {
-          const dot = document.createElement('span');
-          dot.className = 'dot ' + d.opp.level;
-          dot.title = 'Sonraki oyuncuya yarama riski: ' + d.opp.level + (d.opp.reasons.length ? ' — ' + d.opp.reasons.join('; ') : '');
-          s.append(dot);
-        }
-        alts.append(s);
+    const gain = (a.drawOdds ? a.drawOdds.helpers : []).slice(0, 6);
+    if (gain.length) {
+      alts.append(document.createTextNode('Gelirse işine yarar:'));
+      gain.forEach(x => {
+        const ft = fromKey(x.key);
+        const el = tileEl(ft, okey, { small: true });
+        el.title += ' — +' + x.gain + ' ' + (x.unit || 'puan');
+        const sp = document.createElement('span');
+        sp.className = 'alt';
+        sp.append(withLeft(el, ft, a));
+        alts.append(sp);
       });
     }
 
