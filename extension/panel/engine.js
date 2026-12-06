@@ -1218,7 +1218,11 @@
       // tek taşla bir çift daha olur ve çiftlerle birlikte açılır
       const okeyPair = pairOpened || jokerTaken;
       const order = pairOpened ? byNum : (a.okeyPartners && a.okeyPartners.length ? a.okeyPartners : []).concat(jokerTaken ? byNum : Array.from({ length: 52 }, (_, i) => 51 - i));
-      for (const k of order) {
+      // Okeyin eşi önerilen atılacak taş olmasın (başka tek taş varsa): kart "at" derken o taş çiftte durmasın
+      const d0 = okeyPair && a.discards && a.discards[0] && a.discards[0].tile;
+      const dk = d0 && !d0.joker && d0.num ? K(d0.color, d0.num) : null;
+      const order2 = dk == null ? order : order.filter(k => k !== dk).concat([dk]);
+      for (const k of order2) {
         if ((!okeyPair && have >= a.pairTarget) || !jokers.length) break;
         const l = pool.get(k);
         if (l && l.length === 1) { groups.push([l.shift().id, jokers.shift().id]); kinds.push('cift'); have++; }

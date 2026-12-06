@@ -413,7 +413,7 @@ t('okey: saklanan okey boştaki iki onluyla yeni per olur, 7 perine dördüncü 
   assert.deepStrictEqual(keys, [10, 10], JSON.stringify(lay));
   assert.strictEqual(g.length, 3);
 });
-t('okey: çift açtıktan sonra yerden okey alınca en büyük tek taşla çift olur', () => {
+t('okey: çift açtıktan sonra yerden okey alınca en büyük tek taşla çift olur (atılacak taş hariç)', () => {
   const st = state('M3 S7 K12 Y2 J M8', { openStates: { 0: 'same' }, tableSets: [] });
   const j = st.hand.find(x => x.joker);
   st.takenBy = { 0: [{ id: j.id, joker: false, color: 1, num: 1 }] };
@@ -421,7 +421,9 @@ t('okey: çift açtıktan sonra yerden okey alınca en büyük tek taşla çift 
   assert.ok(a.okeyTaken && !a.keepOkey && a.okeyNote.text.includes('yerden'));
   const nm = new Map(st.hand.map(x => [x.id, x.joker ? 'J' : 'SKMY'[x.color] + x.num]));
   const L = E.rackLayout(st, a);
-  assert.deepStrictEqual(L.groups.map(g => g.map(i => nm.get(i))), [['K12', 'J']]);
+  // En büyük tek taş K12 atılacak taş olarak önerildiği için okey sıradaki en büyük taşla (M8) çift olur
+  assert.strictEqual(nm.get(a.discards[0].tile.id), 'K12');
+  assert.deepStrictEqual(L.groups.map(g => g.map(i => nm.get(i))), [['M8', 'J']]);
   const P = E.layPlan(st, a);
   assert.ok(P.kind === 'cift' && P.groups.some(g => g.includes(j.id)), JSON.stringify(P));
 });
@@ -435,6 +437,18 @@ t('okey: 5 çiftim varken yerden okey alınca okey de çift olur ve çiftlerle b
   assert.ok(gi >= 0 && L.kinds[gi] === 'cift' && L.groups[gi].length === 2, JSON.stringify(L));
   const P = E.layPlan(st, a);
   assert.ok(P.kind === 'cift' && P.groups.length === 6 && P.groups.some(g => g.includes(j.id)), JSON.stringify(P));
+});
+t('okey: çift açtım, yerden okey aldım: okeyin eşi atılacak taş olmaz', () => {
+  const st = state('M3 M3 S7 K12 Y2 J M8', { openStates: { 0: 'same' }, tableSets: [] });
+  const j = st.hand.find(x => x.joker);
+  st.takenBy = { 0: [{ id: j.id, joker: false, color: 1, num: 1 }] };
+  const a = E.advise(st);
+  const d = a.discards[0].tile.id;
+  const L = E.rackLayout(st, a);
+  const g = L.groups.find(x => x.includes(j.id));
+  assert.ok(g && g.length === 2 && !g.includes(d), JSON.stringify({ L, d }));
+  const P = E.layPlan(st, a);
+  assert.ok(P.groups.some(x => x.includes(j.id)) && !P.groups.some(x => x.includes(d)), JSON.stringify(P));
 });
 t('okey: seri açtıktan sonra yerden okey alınca saklanmaz, seriye girer', () => {
   const st = state('K5 K6 M9 S2 Y11 J S13', { openStates: { 0: 'normal' }, tableSets: [] });
