@@ -1214,9 +1214,12 @@
       // yerden aldıysam) en büyük sayılı tek taşla çift olur: elde kalan ceza azalır.
       let have = kinds.filter(k => k === 'cift').length;
       const byNum = Array.from({ length: 52 }, (_, i) => i).sort((x, y) => N(y) - N(x) || y - x);
-      const order = pairOpened ? byNum : (a.okeyPartners && a.okeyPartners.length ? a.okeyPartners : []).concat(Array.from({ length: 52 }, (_, i) => 51 - i));
+      // Yerden aldığım okey o el açılmalı: çift düzeninde 5 çift tamam olsa bile okey en büyük
+      // tek taşla bir çift daha olur ve çiftlerle birlikte açılır
+      const okeyPair = pairOpened || jokerTaken;
+      const order = pairOpened ? byNum : (a.okeyPartners && a.okeyPartners.length ? a.okeyPartners : []).concat(jokerTaken ? byNum : Array.from({ length: 52 }, (_, i) => 51 - i));
       for (const k of order) {
-        if ((!pairOpened && have >= a.pairTarget) || !jokers.length) break;
+        if ((!okeyPair && have >= a.pairTarget) || !jokers.length) break;
         const l = pool.get(k);
         if (l && l.length === 1) { groups.push([l.shift().id, jokers.shift().id]); kinds.push('cift'); have++; }
       }

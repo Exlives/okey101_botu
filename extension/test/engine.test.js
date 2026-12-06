@@ -425,6 +425,17 @@ t('okey: çift açtıktan sonra yerden okey alınca en büyük tek taşla çift 
   const P = E.layPlan(st, a);
   assert.ok(P.kind === 'cift' && P.groups.some(g => g.includes(j.id)), JSON.stringify(P));
 });
+t('okey: 5 çiftim varken yerden okey alınca okey de çift olur ve çiftlerle birlikte açılır', () => {
+  const st = state('K3 K3 M7 M7 S9 S9 Y12 Y12 S1 S1 J M5 S11 Y2 K8 M13 S4 Y9 K10 M2 S6 K13');
+  const j = st.hand.find(x => x.joker);
+  st.takenBy = { 0: [{ id: j.id, joker: false, color: 1, num: 1 }] };
+  const a = E.advise(st);
+  const L = E.rackLayout(st, a);
+  const gi = L.groups.findIndex(g => g.includes(j.id));
+  assert.ok(gi >= 0 && L.kinds[gi] === 'cift' && L.groups[gi].length === 2, JSON.stringify(L));
+  const P = E.layPlan(st, a);
+  assert.ok(P.kind === 'cift' && P.groups.length === 6 && P.groups.some(g => g.includes(j.id)), JSON.stringify(P));
+});
 t('okey: seri açtıktan sonra yerden okey alınca saklanmaz, seriye girer', () => {
   const st = state('K5 K6 M9 S2 Y11 J S13', { openStates: { 0: 'normal' }, tableSets: [] });
   const j = st.hand.find(x => x.joker);
