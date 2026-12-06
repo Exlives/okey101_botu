@@ -273,6 +273,8 @@ summary { cursor: pointer; font-size: 13px; font-weight: 600; }
 .win .win-label { color: var(--muted); }
 .turnrow { flex-wrap: wrap; }
 .wincard { padding: 6px 10px; }
+.notes > div { margin-top: 0; }
+.notes > div:not([hidden]) ~ div:not([hidden]) { margin-top: 8px; }
 .wincard summary { cursor: pointer; display: flex; align-items: baseline; gap: 8px; font-size: 12px; list-style: none; }
 .wincard summary::-webkit-details-marker { display: none; }
 .wincard summary::before { content: '▸'; color: var(--muted); font-size: 10px; }

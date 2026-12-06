@@ -587,6 +587,8 @@
     renderWin(advice);
     renderRank(st, advice);
     renderWinCard();
+    const notes = $('notesCard');
+    notes.hidden = [...notes.children].every(c => c.hidden);
     sendOverlay(st, advice);
     maybeAutoArrange(st);
     renderMelds(st, advice);
