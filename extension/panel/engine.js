@@ -505,7 +505,16 @@
   function drawOdds(counts, wild, ctx) {
     const usePairs = ctx.mode === 'cift' || ctx.mode === 'karma';
     const usePts = ctx.mode !== 'cift';
-    const basePts = usePts ? bestMelds(counts, wild).pts : 0;
+    const baseBm = usePts ? bestMelds(counts, wild) : null;
+    const basePts = baseBm ? baseBm.pts : 0;
+    // Perlere girmeyen taşlardaki yarım perleri tamamlayan taşlar listede öne geçer (ör. siyah 7 ·
+    // mavi 7 varken kırmızı 7): yeni per kurar, eldeki boş taşları azaltır
+    const needKeys = new Set();
+    if (baseBm) {
+      const left = counts.slice();
+      for (const m of baseBm.melds) for (const c of m.cells) if (!c.w) left[K(c.c, c.n)]--;
+      for (const pt of partials(left, ctx.live, ctx.unseen || 1, ctx.draws || 1).list) for (const k of pt.need) needKeys.add(k);
+    }
     const basePairs = usePairs ? pairInfo(counts, wild).pairs : 0;
     let good = 0;
     const helpers = [];
@@ -518,8 +527,9 @@
       if (dp > 0 || dc > 0) {
         good += ctx.live[k];
         // sıralama için: bir çift ≈ hedefe göre seri puanı karşılığı
-        const rank = dp + dc * (ctx.target / ctx.pairTarget) * (ctx.mode === 'cift' ? 1 : 0.6);
-        helpers.push({ key: k, gain: dp > 0 ? dp : dc, unit: dp > 0 ? 'puan' : 'çift', live: ctx.live[k], rank });
+        const partial = dp > 0 && needKeys.has(k);
+        const rank = dp + dc * (ctx.target / ctx.pairTarget) * (ctx.mode === 'cift' ? 1 : 0.6) + (partial ? 1000 : 0);
+        helpers.push({ key: k, gain: dp > 0 ? dp : dc, unit: dp > 0 ? 'puan' : 'çift', live: ctx.live[k], rank, partial });
       }
     }
     // Okey (joker) çekmek de işe yarar

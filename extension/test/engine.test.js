@@ -450,6 +450,14 @@ t('okey: çift açtım, yerden okey aldım: okeyin eşi atılacak taş olmaz', (
   const P = E.layPlan(st, a);
   assert.ok(P.groups.some(x => x.includes(j.id)) && !P.groups.some(x => x.includes(d)), JSON.stringify(P));
 });
+t('gelirse işine yarar: yarım peri tamamlayan taşlar en önde', () => {
+  // 2026-12-06 ekran görüntüsü: siyah 7 · mavi 7 yarım per, kırmızı / sarı 7 listede yoktu
+  const st = state('S9 S10 S11 S12 S13 M13 K13 K10 Y10 J M2 M3 M4 Y10 Y11 Y12 S7 M7 K2 Y2 K8', { currentPlayer: 2, phase: 'TAKE' });
+  const h = E.advise(st).drawOdds.helpers;
+  const nm = h.map(x => 'SKMY'[Math.floor(x.key / 13)] + (x.key % 13 + 1));
+  assert.deepStrictEqual(nm.slice(0, 2).sort(), ['K7', 'Y7'], nm.join(' '));
+  assert.ok(h[0].partial);
+});
 t('okey: seri açtıktan sonra yerden okey alınca saklanmaz, seriye girer', () => {
   const st = state('K5 K6 M9 S2 Y11 J S13', { openStates: { 0: 'normal' }, tableSets: [] });
   const j = st.hand.find(x => x.joker);

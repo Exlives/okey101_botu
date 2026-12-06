@@ -256,7 +256,7 @@
       gain.forEach(x => {
         const ft = fromKey(x.key);
         const el = tileEl(ft, okey, { small: true });
-        el.title += ' — +' + x.gain + ' ' + (x.unit || 'puan');
+        el.title += ' — +' + x.gain + ' ' + (x.unit || 'puan') + (x.partial ? ' — yarım peri tamamlar' : '');
         const sp = document.createElement('span');
         sp.className = 'alt';
         sp.append(withLeft(el, ft, a));
