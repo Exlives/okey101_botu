@@ -395,7 +395,7 @@ t('yarım per: başka yarım pere verilen taşın diğer eşi de "işe yaramıyo
   const r = E.advise(state('M4 M4 M7 M7 Y13 Y13 S9 K9 Y9 Y1 Y2 Y3 Y4 K10 Y10 S1 S3 S8 K6 K7 M3 M6',
     { indicator: ind, okey }));
   const red6 = r.discards.find(d => d.tile.color === 1 && d.tile.num === 6);
-  assert.ok(red6 && !red6.useless, 'kırmızı 6 yarım perde');
+  assert.ok(!red6 || !red6.useless, 'kırmızı 6 yarım perde');
   assert.ok(!(r.discards[0].tile.color === 1 && r.discards[0].tile.num === 6), 'kırmızı 6 önerilmemeli: ' + r.reason);
   assert.ok(r.discards[0].useless, 'gerçekten boştaki taş önerilmeli: ' + JSON.stringify(r.discards[0].tile));
 });

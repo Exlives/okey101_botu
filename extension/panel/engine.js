@@ -684,6 +684,7 @@
     for (const p of cur.partialsAll || []) if (p.p > 0) p.keys.forEach(x => livePartialKeys.add(x));
     // Görevi olmayan taşı atmak her zaman önce gelsin (puan biriminde küçük bir öncelik)
     const USELESS_BONUS = 4;
+    const SMALL_FIRST = 0.3; // 1 ile 13 arası en çok ~3.6 puan fark
     // Istaka dizilince boşta kalan taşlara öncelik (açmadan önce): öneri gördüğün dizilimle aynı olsun.
     // Perdeki (-300) ve işlek (-1000) cezalarını geçmez, yarım per ve çift farklarını geçer.
     const REST_BONUS = 40;
@@ -719,7 +720,10 @@
       counts[k]--;
       const ev = evaluate(counts, wD, ctx);
       const n = N(k);
-      const tie = opened ? 0.01 * n : 0.01 * (14 - n);
+      // Açmadan önce seri yolunda küçük taş biraz daha önce atılsın (büyük taş 101'e daha çok katar);
+      // kesin kural değil, perler / yarım perler / rakip riski yine önde. Açtıktan sonra büyük taş
+      // önce gider (elde kalırsa ceza yazar). Çift yolunda sayı fark etmez.
+      const tie = opened ? 0.01 * n : mode === 'cift' ? 0.01 * (14 - n) : SMALL_FIRST * (14 - n);
       const fit = fitsTableInfo(k, tableSets) || hintFit(k);
       const danger = !!fit;
       const opp = opponentRisk(k, st, live);
