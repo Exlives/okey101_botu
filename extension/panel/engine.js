@@ -1145,18 +1145,32 @@
       }
       if (!pairOpened) seri();
     }
-    else { seri(); cift(); }
-    // Yarım perler (bir taşı eksik): yan yana dursunlar
-    // Perler ve çiftler alındıktan sonra KALAN taşlardan yeniden aranır: elin genel
-    // hesabındaki yarım perlerin taşı bir çifte gitmiş olabilir (ör. kırmızı 7 çiftte değil,
-    // mavi 7 çiftte → kırmızı 6-7 yine yarım per). Tamamlanma ihtimali olmayanlar boş sayılır.
-    if (a.mode !== 'cift' && a.live) {
+    // Yarım perler (bir taşı eksik): yan yana dursunlar. Tamamlanma ihtimali olmayanlar boş sayılır.
+    const usePartials = a.mode !== 'cift' && !!a.live;
+    const yarim = () => {
       const pt = partials(poolCounts(), a.live, a.unseen || 1, a.draws || 1);
       for (const p of pt.list) {
         if (!(p.p > 0)) continue;
         if (p.keys.some(k => !(pool.get(k) || []).length) || (p.keys[0] === p.keys[1] && pool.get(p.keys[0]).length < 2)) continue;
         groups.push(p.keys.map(k => take(k).id)); kinds.push('yarim');
       }
+    };
+    // Seriyle açabiliyorsam (101'i geçiyorum) ya da seri açtıysam çiftin işi yok: seri perlerden
+    // sonra yarım perler gelir, bir taş hem çifte hem yarım pere giriyorsa yarım per kazanır;
+    // çiftler kalan taşlardan kurulur. (Seri açıp masada açılmış çift varsa çiftler masaya
+    // işlenebilir, o zaman çiftler önce kalır.)
+    const seriOk = !pairsFirst && a.mode !== 'cift' && (a.opened ? !a.pairLayOk : !!a.current && a.current.pts >= a.target);
+    let partialsDone = false;
+    if (!pairsFirst) {
+      seri();
+      if (seriOk && usePartials) { yarim(); partialsDone = true; }
+      cift();
+    }
+    // Perler ve çiftler alındıktan sonra KALAN taşlardan yeniden aranır: elin genel
+    // hesabındaki yarım perlerin taşı bir çifte gitmiş olabilir (ör. kırmızı 7 çiftte değil,
+    // mavi 7 çiftte → kırmızı 6-7 yine yarım per).
+    if (usePartials) {
+      if (!partialsDone) yarim();
       // Bir taş tek bir yarım pere girebiliyor; o pere giremeyen ama yine per olma ihtimali olan
       // taş, eşinin bulunduğu yarım perin yanına eklenir (ör. siyah 9 kırmızı 9 ile gruba gitti,
       // siyah 7 de siyah 8 gelirse siyah 7-8-9 olur → siyah 7 · siyah 9 · kırmızı 9).

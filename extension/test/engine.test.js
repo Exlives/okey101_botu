@@ -298,6 +298,17 @@ t('ıstaka düzeni: çiftle açma ihtimali seriden yüksekse çiftler önce', ()
   assert.ok(a.pairProgress > a.seriProgress && a.preferPairs);
   assert.strictEqual(E.rackLayout(st, a).kinds[0], 'cift');
 });
+t('ıstaka düzeni: 101 geçiyorsa yarım per çiftten önce (çiftin taşı yarım pere gider)', () => {
+  const hand = 'K10 K11 K12 K13 S10 S11 S12 S13 Y10 Y11 Y12 Y13 M5 M5 M4 Y2 S4 K7 M9 S7 Y7';
+  const st = state(hand, { currentPlayer: 1, phase: 'TAKE' });
+  const a = E.advise(st);
+  assert.ok(a.current.pts >= a.target);
+  const L = E.rackLayout(st, a);
+  const nm = new Map(st.hand.map(t => [t.id, 'SKMY'[t.color] + t.num]));
+  assert.ok(!L.kinds.includes('cift'), L.kinds.join(' '));
+  const yg = L.groups.filter((g, i) => L.kinds[i] === 'yarim').map(g => g.map(id => nm.get(id)));
+  assert.ok(yg.some(g => g.includes('M4') && g.includes('M5')), JSON.stringify(yg));
+});
 t('ıstaka düzeni: çift açtıysam seri per kurulmaz (Seri diz seçili olsa bile)', () => {
   const st = state('K1 K2 K3 K4 M5 M5 S9 S10 S11 Y7 Y7 M12', { currentPlayer: 1, phase: 'TAKE', openStates: { 0: 'same' } });
   const a = E.advise(st);
