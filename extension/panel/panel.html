@@ -14,6 +14,11 @@
     <label class="ib tgl" title="İşlek taşları ve atılacak taşı oyundaki ıstakanın üstünde işaretle"><input type="checkbox" id="overlayOn"> Oyunda</label>
     <button id="scToggle" type="button" class="ib" title="Kısayollar ve bildirim">⌨</button>
     <button id="reload" type="button" class="ib" title="Paneli yenile">⟳</button>
+    <div class="rf hdr-legend">
+      <span class="k"><i class="k-seri"></i>seri <span id="meldPts"></span></span>
+      <span class="k"><i class="k-cift"></i>çift <span id="pairCount"></span></span>
+      <span class="k"><i class="k-yarim"></i>yarım</span>
+    </div>
   </header>
   <details class="shortcuts card" id="shortcutsCard" hidden>
     <summary>Kısayollar <span id="shortcutsSummary" class="muted small"></span></summary>
@@ -101,9 +106,6 @@
         </div>
         <div class="rack" id="rack"></div>
         <div class="rf">
-          <span class="k"><i class="k-seri"></i>seri <span id="meldPts"></span></span>
-          <span class="k"><i class="k-cift"></i>çift <span id="pairCount"></span></span>
-          <span class="k"><i class="k-yarim"></i>yarım</span>
           <label class="sw" title="Taş çektiğinde (ortadan ya da yerden) ve taş attığında ıstakayı yeniden diz"><input type="checkbox" id="autoArrange" checked><span class="tg"></span>Oto. düzenle</label>
         </div>
         <div id="arrangeMsg" class="muted small arrmsg"></div>

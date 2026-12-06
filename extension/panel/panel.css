@@ -452,3 +452,7 @@ main { padding: 10px; grid-template-columns: minmax(0, 1fr); }
 .pane > h3:first-child, .pane > div:first-child > h3:first-child, .meld-col > h3:first-child { margin-top: 0; }
 .pair, .take, .risk { background: var(--card2); }
 .foot { text-align: center; color: var(--dim); font-size: 10.5px; padding: 2px 0 4px; }
+
+/* Seri / çift / yarım şeridi: sabit başlığın altında hep görünür */
+.hdr { flex-wrap: wrap; row-gap: 6px; }
+.hdr-legend { flex-basis: 100%; margin: 0; padding-top: 6px; border-top: 1px solid var(--line); }
