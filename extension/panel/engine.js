@@ -259,40 +259,46 @@
   // Perlere (seri) ya da çiftlere (çift açtıysam) girmeyen taşlardan masadaki perlere
   // işlenebilenleri düşer. İşlenen taş masadaki peri uzatır (bir sonraki taş da işlenebilir).
   // Bitmek: hepsini açıp son taşı atmak → elde 22 taşken "kalan" 1 ise şimdi bitebilirim.
+  const cloneSets = tableSets => (tableSets || []).filter(x => x && Array.isArray(x.tiles) && x.tiles.length >= 3)
+    .map(x => ({ tiles: x.tiles.slice(), values: (x.values || x.tiles).slice() }));
+  // Taşı masadaki (kopya) perlere koy; koyamazsa false
+  function layOnto(S, hk, k) {
+    let f = S.length ? fitsTableInfo(k, S) : null;
+    if (!f && hk.get(k) > 0) { hk.set(k, hk.get(k) - 1); f = { how: 'ipucu' }; }
+    if (!f) return false;
+    if (f.set) {
+      const t = { joker: false, color: C(k), num: N(k) };
+      const st = f.set;
+      if (f.how === 'serinin başına') { st.tiles.unshift(t); st.values.unshift(t); }
+      else if (f.how === 'okeyin yerine') {
+        let j = st.values.findIndex(v => v.joker && v.num === N(k));
+        if (j < 0) j = st.tiles.findIndex(v => v.joker);
+        if (j >= 0) { st.tiles[j] = t; st.values[j] = t; }
+      } else { st.tiles.push(t); st.values.push(t); }
+    }
+    return true;
+  }
   function finishInfo(counts, wild, tableSets, mode, hintKeys) {
+    return finishCore(counts, wild, cloneSets(tableSets), new Map(hintKeys || []), mode, null);
+  }
+  function finishCore(counts, wild, S, hk, mode, bm0) {
     let L, W, haveMelds;
     if (mode === 'cift') {
       L = pairInfo(counts, 0).singles.slice();
       W = wild;
       haveMelds = true;
     } else {
-      const bm = bestMelds(counts, wild);
+      const bm = bm0 || bestMelds(counts, wild);
       L = [];
       for (let k = 0; k < 52; k++) for (let i = 0; i < bm.left[k]; i++) L.push(k);
       W = bm.wildLeft;
       haveMelds = bm.melds.length > 0;
     }
-    const S = (tableSets || []).filter(x => x && Array.isArray(x.tiles) && x.tiles.length >= 3)
-      .map(x => ({ tiles: x.tiles.slice(), values: (x.values || x.tiles).slice() }));
-    const hk = new Map(hintKeys || []);
     let changed = true;
     while (changed && L.length) {
       changed = false;
       for (let i = 0; i < L.length; i++) {
-        const k = L[i];
-        let f = S.length ? fitsTableInfo(k, S) : null;
-        if (!f && hk.get(k) > 0) { hk.set(k, hk.get(k) - 1); f = { how: 'ipucu' }; }
-        if (!f) continue;
-        if (f.set) {
-          const t = { joker: false, color: C(k), num: N(k) };
-          const st = f.set;
-          if (f.how === 'serinin başına') { st.tiles.unshift(t); st.values.unshift(t); }
-          else if (f.how === 'okeyin yerine') {
-            let j = st.values.findIndex(v => v.joker && v.num === N(k));
-            if (j < 0) j = st.tiles.findIndex(v => v.joker);
-            if (j >= 0) { st.tiles[j] = t; st.values[j] = t; }
-          } else { st.tiles.push(t); st.values.push(t); }
-        }
+        if (!layOnto(S, hk, L[i])) continue;
         L.splice(i, 1); i--; changed = true;
       }
     }
@@ -309,6 +315,38 @@
       for (const [k, c] of cnt) if (c % 2) L.push(k); // her çift masaya gider, tek kalan elde
     }
     return { remaining: L.length + W, left: L };
+  }
+
+  // Okey işlekli bir perdeyse: işlek taşı perden çıkarıp önce masaya işlemek okeyi başka bir pere
+  // serbest bırakabilir (ör. kırmızı 10-11-okey; kırmızı 10 ve ardından 11 masaya gider, okey sarı
+  // 8-?-10'a geçer). İşlek taşları sırayla önce masaya koymayı dener; elde kalan taş azalıyorsa
+  // o dizilişi seçer. minPts: açmadan önce perlerin hâlâ 101'i geçmesi gerekir.
+  function preLaySearch(counts, wild, tableSets, mode, hintKeys, minPts) {
+    if (!(wild > 0) || mode === 'cift' || !tableSets) return null;
+    const S0 = cloneSets(tableSets);
+    if (!S0.length) return null;
+    const evalPre = pre => {
+      const S = cloneSets(S0), hk = new Map(hintKeys || []), c = counts.slice();
+      for (const k of pre) { if (!c[k] || !layOnto(S, hk, k)) return null; c[k]--; }
+      const bm = bestMelds(c, wild);
+      if (minPts && bm.pts < minPts) return null;
+      const r = finishCore(c, wild, S, hk, mode, bm);
+      return { pre, remaining: r.remaining, left: r.left, counts: c, pts: bm.pts };
+    };
+    const base = evalPre([]);
+    if (!base) return null;
+    let best = base;
+    for (let it = 0; it < 4; it++) {
+      let cand = null;
+      for (let k = 0; k < 52; k++) {
+        if (!best.counts[k]) continue;
+        const r = evalPre(best.pre.concat(k));
+        if (r && r.remaining < (cand ? cand.remaining : best.remaining)) cand = r;
+      }
+      if (!cand) break;
+      best = cand;
+    }
+    return best.pre.length && best.remaining < base.remaining ? best : null;
   }
 
   // Bir taş çekince bitebilir miyim: çekilen taşla "kalan" en fazla 1 olmalı (onu atıp biterim).
@@ -767,6 +805,11 @@
     //  - daha az kaldıysa (2 ya da 1): sonraki oyuncunun işine YARAMAYACAK taşı at
     // İkisinde de okey ve işlek taş atılmaz.
     const canOpenNow = !opened && ((mode !== 'cift' && bm0.pts >= target) || (mode !== 'seri' && pi0.pairs >= pairTarget));
+    // Seriyle açabiliyorsam: okeyi işlekli perden işleksiz pere alıp işlek taşı açınca masaya işle
+    if (!opened && mode !== 'cift' && bm0.pts >= target && base.wild > 0) {
+      const pre = preLaySearch(base.counts, base.wild, tableSets, mode, hintKeys, target);
+      if (pre) res.preLay = pre.pre;
+    }
     const left = stackAfterMyDraw(st, players);
     res.stackAfterMe = left;
     // Sadece sıra bende ve taşımı çektikten sonra: çektiğim taş da hesaba girsin.
@@ -786,7 +829,9 @@
     const holding = res.isMyTurn && st.phase !== 'TAKE'; // elde fazladan taş var, birini atacağım
     if (opened) {
       const fctx = { tableSets, mode: finMode, hintKeys, live, unseen, liveJokers };
-      const fin0 = finishInfo(base.counts, base.wild, tableSets, finMode, hintKeys);
+      let fin0 = finishInfo(base.counts, base.wild, tableSets, finMode, hintKeys);
+      const pre = preLaySearch(base.counts, base.wild, tableSets, finMode, hintKeys, 0);
+      if (pre && pre.remaining < fin0.remaining) { fin0 = { remaining: pre.remaining, left: pre.left }; res.preLay = pre.pre; }
       // Kalan 0 ise bütün taşlar yerleşiyor ama atacak taş lazım: bir taşı çıkarınca
       // geri kalanı yine tamamen yerleşmeli (çiftte bir çifti bozmak bitirmez).
       let zeroLast = null, zeroOk = false;
@@ -1129,6 +1174,9 @@
     if (takenIds.size) for (const l of pool.values()) l.sort((x, y) => (takenIds.has(y.id) ? 1 : 0) - (takenIds.has(x.id) ? 1 : 0));
     const take = k => { const l = pool.get(k); return l && l.length ? l.shift() : null; };
     const groups = [], kinds = [];
+    // Masaya önce işlenecek taşlar (okeyi işleksiz pere bırakmak için): perlere girmezler, boşta dururlar
+    const preTiles = [];
+    if (Array.isArray(a.preLay) && !(a.opened && a.mode === 'cift')) for (const k of a.preLay) { const t = take(k); if (t) preTiles.push(t); }
 
     const poolCounts = () => {
       const c = new Array(52).fill(0);
@@ -1239,7 +1287,7 @@
     // Kullanılmayan okeyler en başa, tek başına grup
     jokers.unshift(...kept);
     if (jokers.length) { groups.unshift(jokers.map(t => t.id)); kinds.unshift('okey'); }
-    const rest = [];
+    const rest = preTiles.slice();
     for (const l of pool.values()) rest.push(...l);
     return { groups, kinds, rest: rest.map(t => t.id) };
   }

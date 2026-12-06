@@ -309,6 +309,21 @@ t('ıstaka düzeni: 101 geçiyorsa yarım per çiftten önce (çiftin taşı yar
   const yg = L.groups.filter((g, i) => L.kinds[i] === 'yarim').map(g => g.map(id => nm.get(id)));
   assert.ok(yg.some(g => g.includes('M4') && g.includes('M5')), JSON.stringify(yg));
 });
+t('okey işlekli perdeyse işleksiz pere geçer (işlek taşlar masaya gider)', () => {
+  // Masada kırmızı 7-8-9: kırmızı 10 ve ardından 11 işlenir; okey sarı 8-?-10'a geçer
+  const tbl = [{ id: 1, tiles: T('K7 K8 K9') }];
+  for (const open of [false, true]) {
+    const st = state('S5 K5 Y5 S7 M7 Y7 S8 S9 S10 S11 S12 K10 K11 J Y3 Y4 Y5 Y8 Y10 S6 M4',
+      { tableSets: tbl, tableTiles: tbl.flatMap(x => x.tiles), openStates: open ? { 0: 'normal', 1: 'normal' } : { 1: 'normal' } });
+    const a = E.advise(st);
+    const nm = new Map(st.hand.map(x => [x.id, x.joker ? 'J' : 'SKMY'[x.color] + x.num]));
+    const L = E.rackLayout(st, a);
+    const gs = L.groups.map(g => g.map(id => nm.get(id)).join(''));
+    assert.ok(gs.includes('Y8JY10') && !gs.some(g => g.includes('K10') || g.includes('K11')), (open ? 'açık ' : 'kapalı ') + gs.join(' '));
+    if (open) assert.strictEqual(a.finish.remaining, 2);
+    else assert.ok(!E.layPlan(st, a).groups.some(g => g.some(id => ['K10', 'K11'].includes(nm.get(id)))));
+  }
+});
 t('ıstaka düzeni: aynı taş bir yarım per grubuna iki kez girmez', () => {
   const st = state('S1 S2 S3 S7 K7 Y7 S11 S12 S13 Y4 Y5 Y6 K5 K5 Y2 Y2 Y5 J K8 Y11 M9 M10', { currentPlayer: 1, phase: 'TAKE' });
   const L = E.rackLayout(st, E.advise(st));
