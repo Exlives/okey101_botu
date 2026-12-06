@@ -747,6 +747,34 @@
     for (const p of cur.partialsAll || []) if (p.p > 0) p.keys.forEach(x => livePartialKeys.add(x));
     // Görevi olmayan taşı atmak her zaman önce gelsin (puan biriminde küçük bir öncelik)
     const USELESS_BONUS = 4;
+    // Perden ayrılabilecek taşlarla (4+ taşlı serinin ucu, 4'lü grubun herhangi biri) yarım per
+    // kurabilen boştaki taşlar: ör. siyah 10-okey-12-13 perindeki 13 ile sarı 13 (bir 13 daha
+    // gelirse 13'lü per, seri 10-okey-12 olarak kalır). Hiç işe yaramayan taşlar bitmeden atılmasın.
+    const meldLinkKeys = new Set();
+    if (mode !== 'cift') {
+      const lvB = (c, n) => (n >= 1 && n <= 13 ? live[K(c, n)] : 0);
+      const spare = [];
+      for (const m of bmD.melds) {
+        const cs = m.cells;
+        if (cs.length < 4) continue;
+        const run = cs.filter(c => !c.w).every((c, _, arr) => c.c === arr[0].c) && cs.some((c, i) => i && !c.w && !cs[i - 1].w && c.n !== cs[i - 1].n);
+        const pick = run ? [cs[0], cs[cs.length - 1]] : cs;
+        for (const c of pick) if (!c.w) spare.push(K(c.c, c.n));
+      }
+      for (let k = 0; k < 52; k++) {
+        if (!base.counts[k]) continue;
+        const c1 = C(k), n1 = N(k);
+        for (const j of spare) {
+          if (j === k) continue;
+          const c2 = C(j), n2 = N(j);
+          let ok = false;
+          if (n1 === n2 && c1 !== c2) ok = [0, 1, 2, 3].some(x => x !== c1 && x !== c2 && lvB(x, n1) > 0);
+          else if (c1 === c2 && Math.abs(n1 - n2) === 1) { const lo = Math.min(n1, n2), hi = Math.max(n1, n2); ok = lvB(c1, lo - 1) + lvB(c1, hi + 1) > 0; }
+          else if (c1 === c2 && Math.abs(n1 - n2) === 2) ok = lvB(c1, Math.min(n1, n2) + 1) > 0;
+          if (ok) { meldLinkKeys.add(k); break; }
+        }
+      }
+    }
     const SMALL_FIRST = 0.3; // 1 ile 13 arası en çok ~3.6 puan fark
     // Istaka dizilince boşta kalan taşlara öncelik (açmadan önce): öneri gördüğün dizilimle aynı olsun.
     // Perdeki (-300) ve işlek (-1000) cezalarını geçmez, yarım per ve çift farklarını geçer.
@@ -794,7 +822,8 @@
       let oppWeight = opp.reasons.some(r => r.startsWith('Açtı')) ? 15 : 8;
       // Sonraki oyuncu bitmeye yakınsa ona taş vermek daha da pahalı
       if (nextThreat) oppWeight *= nextThreat.threat === 2 ? 3 : 2;
-      const useless = isUseless(roles[k]);
+      const meldLink = meldLinkKeys.has(k) && isUseless(roles[k]);
+      const useless = isUseless(roles[k]) && !meldLink;
       // Bitmiş peri bozma: atınca seri per puanı ya da çift sayısı düşüyorsa o taş perde demektir.
       // Hangi perler korunur: çift açtıysam çiftler, seri yolundaysam seriler, karmada ikisi.
       const breaksSeri = mode !== 'cift' && ev.pts < bmD.pts;
@@ -810,7 +839,8 @@
       const breaksPartial = opened && mode !== 'cift' && (livePartials(ev.partials) < livePartials(cur.partials) || livePartialKeys.has(k));
       candidates.push({
         tile: t, key: k, ev, danger, fit: fit ? fit.how : null, opp, useless, role: roles[k], inMeld, breaksSeri, breaksPair, breaksPartial,
-        score: ev.score + tie + (useless ? USELESS_BONUS : 0) - (danger ? 1000 : 0) - (inMeld ? 300 : 0) - (breaksPartial ? 150 : 0) - opp.risk * oppWeight
+        score: ev.score + tie + (useless ? USELESS_BONUS : 0) - (danger ? 1000 : 0) - (inMeld ? 300 : 0) - (breaksPartial ? 150 : 0) - (meldLink ? 12 : 0) - opp.risk * oppWeight,
+        meldLink
       });
       // Savunma (açtıysam): el biterse elimde kalan taşların sayı toplamı ceza yazılır.
       // Bir rakip bitişe yakınken perde olmayan yüksek taşları önce elden çıkar.

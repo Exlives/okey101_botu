@@ -469,6 +469,16 @@ t('çift umudu kalmadı: ortada az taş varken 3 çiftle çift yolu bırakılır
   const nm = late.discards.slice(0, 4).map(d => 'SKMY'[d.tile.color] + d.tile.num);
   assert.ok(nm.some(x => ['K2', 'S12', 'Y13'].includes(x)), nm.join(' '));
 });
+t('perin ucundaki taşla yarım per kuran boş taş, işe yaramayanlar bitmeden atılmaz', () => {
+  // 2026-12-06 ekran görüntüsü: kırmızı 10-okey-12-13 perindeki 13 + sarı 13 → sarı 13 atılmasın, kırmızı 1 atılsın
+  const st = state('K5 M5 Y5 K10 J K12 K13 Y8 Y9 Y10 Y11 S10 S11 S7 K7 M6 M8 M3 M4 K1 Y13');
+  const a = E.advise(st);
+  const nm = d => 'SKMY'[d.tile.color] + d.tile.num;
+  assert.strictEqual(nm(a.discards[0]), 'K1', a.discards.slice(0, 4).map(nm).join(' '));
+  const y = a.discards.find(d => nm(d) === 'Y13');
+  assert.ok(y && y.meldLink && !y.useless);
+  assert.ok(!a.uselessTiles.some(t => t.color === 3 && t.num === 13));
+});
 t('okey: seri açtıktan sonra yerden okey alınca saklanmaz, seriye girer', () => {
   const st = state('K5 K6 M9 S2 Y11 J S13', { openStates: { 0: 'normal' }, tableSets: [] });
   const j = st.hand.find(x => x.joker);
