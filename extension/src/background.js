@@ -70,7 +70,7 @@ async function onTurnState(st, tabId) {
 // Bildirim: geri çağırmalı kullanılır ve hata okunur (yoksa "Unchecked runtime.lastError").
 // Windows bazı seçenekleri (kalıcı bildirim / öncelik) kabul etmezse sade haliyle bir kez daha dener.
 function notifyTurn(full) {
-  const opts = { type: 'basic', iconUrl: chrome.runtime.getURL('icons/icon128.png'), title: 'Okey Asistan', message: 'Sıra sende!' };
+  const opts = { type: 'basic', iconUrl: chrome.runtime.getURL('icons/icon128.png'), title: 'Exlives Okey Asistanı', message: 'Sıra sende!' };
   if (full) { opts.priority = 2; opts.requireInteraction = true; }
   try {
     chrome.notifications.create(TURN_ID, opts, () => {
