@@ -598,10 +598,21 @@ t('kendi kendine oynatma: bitişte yerden alınan taş perle açılır, başka t
   const p = E.layPlan(st, a);
   assert.ok(p.groups.some(g => g.includes(k2.id)), JSON.stringify(p));
 });
-t('seri açtım, rakip çift açtı: elimdeki çift masaya işlenebilir gösterilir ve atılmaz', () => {
+t('seri açtım, rakip çift açtı: yarım perlerle bitebilecekken çift son ele kadar elde tutulur', () => {
   const tbl = [{ id: 1, tiles: T('S2 M2 Y2') }, { id: 2, tiles: T('M11 M11') }, { id: 3, tiles: T('S5 S5') }];
   const st = state('Y12 Y12 Y2 Y3 Y5 S12', { openStates: { 0: 'normal', 1: 'pairs' }, tableSets: tbl, tableTiles: tbl.flatMap(x => x.tiles) });
   const a = E.advise(st);
+  assert.ok(a.pairLayOk && a.holdPairs && a.pairNote);
+  const y12 = st.hand.filter(t => t.color === 3 && t.num === 12).map(t => t.id);
+  assert.ok(!a.layable.some(l => l.pair), JSON.stringify(a.layable));
+  assert.ok(!(a.discards[0].tile.color === 3 && a.discards[0].tile.num === 12), 'çift atılmamalı: ' + JSON.stringify(a.discards[0]));
+  assert.ok(!E.layPlan(st, a).groups.some(g => y12.every(id => g.includes(id))), 'çift açılmamalı');
+});
+t('seri açtım, rakip çift açtı: son elde elimdeki çift masaya işlenebilir gösterilir ve atılmaz', () => {
+  const tbl = [{ id: 1, tiles: T('S2 M2 Y2') }, { id: 2, tiles: T('M11 M11') }, { id: 3, tiles: T('S5 S5') }];
+  const st = state('Y12 Y12 Y2 Y3 Y5 S12', { stackSize: 3, openStates: { 0: 'normal', 1: 'pairs' }, tableSets: tbl, tableTiles: tbl.flatMap(x => x.tiles) });
+  const a = E.advise(st);
+  assert.ok(!a.holdPairs);
   assert.ok(a.pairLayOk);
   const y12 = st.hand.filter(t => t.color === 3 && t.num === 12).map(t => t.id);
   assert.ok(a.layable.filter(l => y12.includes(l.tile.id)).length === 2, JSON.stringify(a.layable));

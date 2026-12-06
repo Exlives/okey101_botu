@@ -1077,6 +1077,14 @@
         res.take = { tile: top, take, why };
       }
     }
+    // Seri açtım, masada çift var, elimdeki çift masaya konabilir; ama kalan taşlarım gelme ihtimali
+    // olan yarım perlerde (bir iki taşla bitebilirim): çifti son ele kadar elde tut. Hemen
+    // bitebiliyorsam ya da son eldeysem (ortada sıra bana gelmeyecek kadar taş) çift de açılır.
+    const partialRest = hand.some(t => !t.joker && livePartialKeys.has(keyOf(t, okey)) && !layPairKeys.has(keyOf(t, okey)));
+    // Yerden aldığım taş bir çifte giriyorsa o el açılmalı: tutulmaz
+    const takenInPair = hand.some(t => takenNowIds.has(t.id) && layPairKeys.has(keyOf(t, okey)));
+    res.holdPairs = !!(pairLayOk && layPairKeys.size && partialRest && !takenInPair && !endNear && !(res.finish && res.finish.canFinishNow));
+    if (res.holdPairs) res.pairNote = 'Elindeki çifti şimdi masaya koyma: kalan taşların yarım perde, çifti son ele kadar tut (bitebileceğin el ya da son el gelince birlikte açılır).';
     // Açtıysam: elimde masadaki perlere işleyebileceğim taşlar
     if (opened && (tableSets || Object.keys(hints).length)) {
       res.layable = [];
@@ -1089,7 +1097,7 @@
         if (f) res.layable.push({ tile: t, how: f.how });
       }
       // Masada açılmış çift varsa elimdeki çiftler de masaya konabilir
-      for (const k of layPairKeys) {
+      for (const k of res.holdPairs ? [] : layPairKeys) {
         if (res.layable.some(l => keyOf(l.tile) === k)) continue;
         hand.filter(t => !t.joker && keyOf(t) === k).slice(0, 2).forEach(t => res.layable.push({ tile: t, how: 'çift olarak masaya', pair: true }));
       }
@@ -1248,7 +1256,7 @@
       const lay = rackLayout(Object.assign({}, st, { hand: h }), Object.assign({}, a, { preferPairs: !useSeri, keepOkey }));
       const gs = lay ? lay.groups.filter((g, i) => lay.kinds[i] === kind) : [];
       // Seri açtım, masada açılmış çift var: perlerin dışında kalan çiftleri de koy
-      if (a.opened && a.pairLayOk && kind === 'seri') {
+      if (a.opened && a.pairLayOk && !a.holdPairs && kind === 'seri') {
         const used = new Set([].concat(...gs));
         const byKey = new Map();
         for (const t of h) {

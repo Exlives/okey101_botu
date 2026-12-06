@@ -87,6 +87,15 @@
       t.textContent = a.okeyNote.text;
       okb.replaceChildren(b, t);
     } else okb.hidden = true;
+    const phb = $('pairHoldBox');
+    if (a.pairNote) {
+      phb.hidden = false;
+      const b = document.createElement('b');
+      b.textContent = 'Çift:';
+      const t = document.createElement('span');
+      t.textContent = a.pairNote;
+      phb.replaceChildren(b, t);
+    } else phb.hidden = true;
 
     // Son el: sıra bana bir daha gelmeyecek ve açamıyorum
     const lsb = $('lastBox');
