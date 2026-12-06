@@ -1068,7 +1068,15 @@
     arrangeAuto = auto;
     ARRANGE_BTNS.forEach(b => { $(b).disabled = true; });
     msg.textContent = auto ? 'Yeniden diziliyor…' : 'Düzenleniyor…';
-    chrome.tabs.sendMessage(st.tabId, { type: 'arrange', groups: lay.groups }).catch(() => {});
+    // Hiç grup yoksa (ör. çift açtım, elde çift kalmadı) oyun hiçbir şey dizmiyordu: boştaki taşları
+    // renk ve sayıya göre sıralı, tek tek gönder ki ıstaka yine düzenlensin
+    let send = lay.groups;
+    if (!send.length && lay.rest.length) {
+      const byId = new Map((st.hand || []).filter(Boolean).map(t => [t.id, t]));
+      const ord = t => (t.joker ? -1 : t.color * 13 + t.num);
+      send = lay.rest.slice().sort((x, y) => ord(byId.get(x) || {}) - ord(byId.get(y) || {})).map(id => [id]);
+    }
+    chrome.tabs.sendMessage(st.tabId, { type: 'arrange', groups: send }).catch(() => {});
     clearTimeout(arrangeWait);
     arrangeWait = setTimeout(() => {
       arrangeWait = null;
