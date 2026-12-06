@@ -42,7 +42,7 @@ function clearTurn() {
   if (!turn.shown) return;
   turn.shown = false;
   saveTurn();
-  chrome.notifications.clear(TURN_ID).catch(() => {});
+  try { chrome.notifications.clear(TURN_ID, () => void chrome.runtime.lastError); } catch (e) { /* yoksay */ }
 }
 async function gameTabInFront(tabId) {
   try {
@@ -65,14 +65,21 @@ async function onTurnState(st, tabId) {
   if (turnNotify === false || turn.tabId == null || await gameTabInFront(turn.tabId)) return;
   turn.shown = true;
   saveTurn();
-  chrome.notifications.create(TURN_ID, {
-    type: 'basic',
-    iconUrl: chrome.runtime.getURL('icons/icon128.png'),
-    title: 'Okey Asistan',
-    message: 'Sıra sende!',
-    priority: 2,
-    requireInteraction: true
-  }).catch(() => {});
+  notifyTurn(true);
+}
+// Bildirim: geri çağırmalı kullanılır ve hata okunur (yoksa "Unchecked runtime.lastError").
+// Windows bazı seçenekleri (kalıcı bildirim / öncelik) kabul etmezse sade haliyle bir kez daha dener.
+function notifyTurn(full) {
+  const opts = { type: 'basic', iconUrl: chrome.runtime.getURL('icons/icon128.png'), title: 'Okey Asistan', message: 'Sıra sende!' };
+  if (full) { opts.priority = 2; opts.requireInteraction = true; }
+  try {
+    chrome.notifications.create(TURN_ID, opts, () => {
+      const err = chrome.runtime.lastError;
+      if (!err) return;
+      if (full) notifyTurn(false);
+      else { console.warn('[Okey Asistan] bildirim gösterilemedi:', err.message); turn.shown = false; saveTurn(); }
+    });
+  } catch (e) { turn.shown = false; saveTurn(); }
 }
 chrome.tabs.onActivated.addListener(async info => {
   await turnReady;
