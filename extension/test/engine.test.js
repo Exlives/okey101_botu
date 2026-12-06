@@ -458,6 +458,17 @@ t('gelirse işine yarar: yarım peri tamamlayan taşlar en önde', () => {
   assert.deepStrictEqual(nm.slice(0, 2).sort(), ['K7', 'Y7'], nm.join(' '));
   assert.ok(h[0].partial);
 });
+t('çift umudu kalmadı: ortada az taş varken 3 çiftle çift yolu bırakılır, çift taşı atılabilir', () => {
+  const hand = 'K5 K6 K7 M8 M9 M10 S1 S2 S3 Y13 Y13 S12 S12 K2 K2 M4 M5 Y8 Y9 K11 S10 M1';
+  const early = E.advise(state(hand, { stackSize: 30 }));
+  assert.ok(!early.pairDead && early.mode === 'karma');
+  const late = E.advise(state(hand, { stackSize: 6 }));
+  assert.ok(late.pairDead && late.mode === 'seri' && !late.preferPairs, JSON.stringify({ m: late.mode, d: late.pairDead }));
+  assert.ok(late.pairNote && late.pairNote.includes('bozup'));
+  // Çift taşları artık korunmaz: atılacaklar arasına girer
+  const nm = late.discards.slice(0, 4).map(d => 'SKMY'[d.tile.color] + d.tile.num);
+  assert.ok(nm.some(x => ['K2', 'S12', 'Y13'].includes(x)), nm.join(' '));
+});
 t('okey: seri açtıktan sonra yerden okey alınca saklanmaz, seriye girer', () => {
   const st = state('K5 K6 M9 S2 Y11 J S13', { openStates: { 0: 'normal' }, tableSets: [] });
   const j = st.hand.find(x => x.joker);

@@ -691,13 +691,24 @@
     const bm0 = bestMelds(base.counts, base.wild);
     let mode = 'seri';
     if (opened && myOpen && /double|pair|cift|same/i.test(myOpen)) mode = 'cift';
-    else if (!opened && pi0.pairs >= 3) mode = 'karma'; // seri + çift birlikte
+    // Çift umudu kalmadı mı: ortada kalan taşlarla bana gelecek çekiş sayısı (her çekiş en fazla
+    // bir çift ekler) eksik çiftlere yetmiyorsa çift yolu bırakılır — çiftler bozulup atılabilir
+    let pairDead = false;
+    if (!opened && pi0.pairs < pairTarget) {
+      const l = stackAfterMyDraw(st, players);
+      if (l != null) {
+        const nowDraw = st.currentPlayer === st.mySeat && st.phase === 'TAKE' ? 1 : st.currentPlayer !== st.mySeat ? 1 : 0;
+        const maxNew = nowDraw + Math.max(0, Math.floor(l / players));
+        pairDead = pairTarget - pi0.pairs > maxNew;
+      }
+    }
+    if (!opened && pi0.pairs >= 3 && !pairDead) mode = 'karma'; // seri + çift birlikte
     // Karma ağırlıkları: açmaya yakın olan yol daha ağır (üs 1.5: güçlü yol öne çıksın)
-    const wc = Math.pow(Math.min(1, pi0.pairs / pairTarget), 1.5) + 0.05;
+    const wc = pairDead ? 0 : Math.pow(Math.min(1, pi0.pairs / pairTarget), 1.5) + 0.05;
     const ws = Math.pow(Math.min(1, bm0.pts / target), 1.5) + 0.05;
     const ctx = { live, unseen, liveJokers, draws, opened, mode, target, pairTarget, wc, ws };
 
-    const res = { mode, opened, target, pairTarget, unseen, draws, okey, isMyTurn: st.currentPlayer === st.mySeat, phase: st.phase };
+    const res = { mode, opened, target, pairTarget, unseen, draws, okey, isMyTurn: st.currentPlayer === st.mySeat, phase: st.phase, pairDead };
     // Rakipler ve savunma: açmış bir rakibin elinde az taş kaldıysa el her an bitebilir
     const profiles = opponentProfiles(st);
     res.opponents = profiles;
@@ -902,7 +913,7 @@
     res.seriProgress = Math.min(1, cur.seriScore / target);
     res.pairProgress = Math.min(1, pairExp / pairTarget);
     // Seriyle açabiliyorsam çiftler öne alınmaz (5 çift olsa bile seri dizilir)
-    res.preferPairs = opened ? mode === 'cift' : bm0.pts >= target ? false : (pi0.pairs >= pairTarget || res.pairProgress > res.seriProgress);
+    res.preferPairs = opened ? mode === 'cift' : bm0.pts >= target || pairDead ? false : (pi0.pairs >= pairTarget || res.pairProgress > res.seriProgress);
     // Okeyin eşi: çift yoluna gidiyorsam okey bir tek taşla çift olur. Hangi tekle olduğu çift
     // sayısını değiştirmez ama ıstakada o ikili çift olarak durur; atma önerisi onu bozmasın.
     // Eş olarak eşinin gelme ihtimali en düşük tek seçilir (diğer teklerin eşi gelebilsin);
@@ -1139,6 +1150,7 @@
     // Yerden aldığım taş bir çifte giriyorsa o el açılmalı: tutulmaz
     const takenInPair = hand.some(t => takenNowIds.has(t.id) && layPairKeys.has(keyOf(t, okey)));
     res.holdPairs = !!(pairLayOk && layPairKeys.size && partialRest && !takenInPair && !endNear && !(res.finish && res.finish.canFinishNow));
+    if (pairDead && pi0.pairs >= 2) res.pairNote = 'Çiftle açma ihtimalin kalmadı (' + pi0.pairs + ' / ' + pairTarget + ' çift, ortada az taş var): çiftleri korumana gerek yok, gerekirse bozup atabilirsin.';
     if (res.holdPairs) res.pairNote = 'Elindeki çifti şimdi masaya koyma: kalan taşların yarım perde, çifti son ele kadar tut (bitebileceğin el ya da son el gelince birlikte açılır).';
     // Açtıysam: elimde masadaki perlere işleyebileceğim taşlar
     if (opened && (tableSets || Object.keys(hints).length)) {
