@@ -385,15 +385,21 @@ t('savunma: açamadıysam ve sonraki oyuncu bitişe yakınsa ona taş verme der'
   assert.ok(p1.opened && p1.pairs && p1.left === 9 && p1.threat === 0);
   assert.deepStrictEqual(prof.map(p => p.rel), ['sonraki', 'karşı', 'önceki']);
 });
-t('okey: okeysiz de açabiliyorsam okeyi elde tut der, ıstakada okey ayrı durur', () => {
+t('okey: okeysiz de açabiliyorsam okeyi elde tut der, ıstakada okey bir perin içinde bekler', () => {
   const st = state('K10 K11 K12 K13 M11 M12 M13 S11 S12 S13 J S2 Y5 M1 K3 Y8 S6 M4 Y1 K7 S9', { currentPlayer: 1, phase: 'TAKE' });
   const a = E.advise(st);
   assert.strictEqual(a.keepOkey, 'seri');
   assert.ok(a.okeyNote.text.includes('Okeysiz'));
   const lay = E.rackLayout(st, a);
-  assert.strictEqual(lay.kinds[0], 'okey');
   const jid = st.hand.find(t => t.joker).id;
-  lay.groups.slice(1).forEach(g => assert.ok(!g.includes(jid), 'okey bir pere girmemeli'));
+  assert.ok(!lay.kinds.includes('okey'), 'okey ayrı grupta durmamalı');
+  const gi = lay.groups.findIndex(g => g.includes(jid));
+  assert.ok(gi >= 0 && lay.kinds[gi] === 'seri' && lay.groups[gi].length === 4, JSON.stringify(lay));
+  // 13'te biten serinin başına geçer
+  assert.strictEqual(lay.groups[gi][0], jid);
+  // Aç / İşle planı okeyi masaya koymaz
+  const plan = E.layPlan(st, Object.assign({}, a, { isMyTurn: true }));
+  plan.groups.forEach(g => assert.ok(!g.includes(jid), 'açarken okey elde kalmalı'));
 });
 t('okey: çift açtıktan sonra yerden okey alınca en büyük tek taşla çift olur', () => {
   const st = state('M3 S7 K12 Y2 J M8', { openStates: { 0: 'same' }, tableSets: [] });

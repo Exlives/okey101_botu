@@ -914,7 +914,7 @@
     if (!opened && !res.lastTurn) {
       try {
         const lay = rackLayout(st, {
-          preferPairs: res.preferPairs, okeyPartners: res.okeyPartners, pairTarget, mode, opened, keepOkey: keepEarly ? 'seri' : undefined,
+          preferPairs: res.preferPairs, okeyPartners: res.okeyPartners, pairTarget, mode, opened, keepOkey: keepEarly ? 'seri' : undefined, forLay: true,
           current: { pairs: pi0.pairs }, live, unseen, draws
         });
         if (lay) {
@@ -1284,6 +1284,31 @@
         }
       }
     }
+    // Saklanan okey (onsuz açabiliyorum): ıstakada köşede ayrı durmasın, bir perin içinde beklesin.
+    // Seri perin ucuna (13'te bitiyorsa başına), aynı sayılı 3'lü pere dördüncü olarak; seri yoksa
+    // çift düzeninde en büyük boştaki taşla çift olur. Aç / İşle planı (forLay) okeyi elde tutar.
+    if (kept.length && !a.forLay) {
+      const byId = new Map(hand.map(t => [t.id, t]));
+      const fit = g => {
+        const ts = groups[g].map(id => byId.get(id));
+        const known = ts.map((t, i) => ({ t, i })).filter(x => x.t && !x.t.joker);
+        if (!known.length) return 0;
+        if (known.every(x => x.t.num === known[0].t.num) && known.length > 1 && known.every(x => x.t.color !== known[0].t.color || x === known[0])) return ts.length < 4 ? 1 : 0;
+        const start = known[0].t.num - known[0].i, end = start + ts.length - 1;
+        return end < 13 ? 1 : start > 1 ? -1 : 0;
+      };
+      for (let g = 0; g < groups.length && kept.length; g++) {
+        if (kinds[g] !== 'seri') continue;
+        const f = fit(g);
+        if (f > 0) groups[g].push(kept.shift().id);
+        else if (f < 0) groups[g].unshift(kept.shift().id);
+      }
+      if (kept.length && pairsFirst) {
+        let best = null;
+        for (const [k, l] of pool) if (l.length === 1 && (!best || N(k) > N(best))) best = k;
+        if (best != null) { groups.push([pool.get(best).shift().id, kept.shift().id]); kinds.push('cift'); }
+      }
+    }
     // Kullanılmayan okeyler en başa, tek başına grup
     jokers.unshift(...kept);
     if (jokers.length) { groups.unshift(jokers.map(t => t.id)); kinds.unshift('okey'); }
@@ -1303,7 +1328,7 @@
     let kind = useSeri ? 'seri' : 'cift';
     let keepOkey = a.keepOkey;
     const pick = h => {
-      const lay = rackLayout(Object.assign({}, st, { hand: h }), Object.assign({}, a, { preferPairs: !useSeri, keepOkey }));
+      const lay = rackLayout(Object.assign({}, st, { hand: h }), Object.assign({}, a, { preferPairs: !useSeri, keepOkey, forLay: true }));
       const gs = lay ? lay.groups.filter((g, i) => lay.kinds[i] === kind) : [];
       // Seri açtım, masada açılmış çift var: perlerin dışında kalan çiftleri de koy
       if (a.opened && a.pairLayOk && !a.holdPairs && kind === 'seri') {
