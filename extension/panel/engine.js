@@ -672,7 +672,11 @@
     // yerden aldığım taşla birlikte açılsın ve elde ceza olarak kalmasın.
     const endNear = (() => { const l = stackAfterMyDraw(st, players); return l != null && l <= players - 1; })();
     res.endNear = endNear;
-    const keepEarly = !endNear && !!(bmNoOkey && bmNoOkey.pts >= target);
+    // Okeyi yerden aldıysam (elimde ve yerden aldıklarım arasında) o el masaya açılmalı: saklanmaz
+    const takenNowIds = new Set(((st.takenBy && st.mySeat != null && st.takenBy[st.mySeat]) || []).filter(Boolean).map(t => t.id));
+    const okeyTaken = hand.some(t => t.joker && takenNowIds.has(t.id));
+    res.okeyTaken = okeyTaken;
+    const keepEarly = !endNear && !okeyTaken && !!(bmNoOkey && bmNoOkey.pts >= target);
     const wD = keepEarly ? base.wild - 1 : base.wild;
     const bmD = keepEarly ? bmNoOkey : bm0;
     const cur = evaluate(base.counts, wD, ctx);
@@ -900,7 +904,9 @@
 
     // Okeyi saklama: okey her taşın yerine geçer ve okeyle bitmek rakiplere iki kat yazar.
     // Okeysiz de açabiliyorsam ya da açtıktan sonra okey bitişi kısaltmıyorsa elde tutulsun.
-    if (base.wild > 0 && endNear && !(res.finish && res.finish.canFinishNow)) {
+    if (base.wild > 0 && okeyTaken) {
+      res.okeyNote = { kind: 'need', text: 'Okeyi yerden aldın: bu el ' + (mode === 'cift' ? 'bir çifte' : 'bir pere') + ' katıp masaya açman gerekiyor.' };
+    } else if (base.wild > 0 && endNear && !(res.finish && res.finish.canFinishNow)) {
       res.okeyNote = { kind: 'need', text: 'Son el: okeyi saklama, perlere kat (yerden aldığın taşla birlikte açılsın; elde kalırsa ceza yazar).' };
     } else if (base.wild > 0) {
       if (!opened) {
@@ -1123,7 +1129,9 @@
     };
     // Seri perler: kalan taşlarla en iyi diziliş, hücre sırasıyla (okeyin yeri korunur)
     // Okey saklanacaksa perlere ve çiftlere katılmaz, en başta ayrı durur
-    const keep = a.keepOkey ? Math.min(1, jokers.length) : 0;
+    // Yerden alınan okey saklanmaz (o el açılmalı)
+    const jokerTaken = jokers.some(t => takenIds.has(t.id));
+    const keep = a.keepOkey && !jokerTaken ? Math.min(1, jokers.length) : 0;
     const kept = jokers.splice(0, keep);
     const seri = () => {
       const bm = bestMelds(poolCounts(), jokers.length);
@@ -1146,11 +1154,13 @@
     const pairsFirst = pairOpened || (a.preferPairs != null ? a.preferPairs : a.current.pairs >= a.pairTarget);
     if (pairsFirst) {
       cift();
-      // 5 çifte okeyle ulaşılıyorsa okeyi en büyük tek taşın yanına koy
+      // 5 çifte okeyle ulaşılıyorsa okeyi en büyük tek taşın yanına koy. Çift açtıysam okey (hele
+      // yerden aldıysam) en büyük sayılı tek taşla çift olur: elde kalan ceza azalır.
       let have = kinds.filter(k => k === 'cift').length;
-      const order = (a.okeyPartners && a.okeyPartners.length ? a.okeyPartners : []).concat(Array.from({ length: 52 }, (_, i) => 51 - i));
+      const byNum = Array.from({ length: 52 }, (_, i) => i).sort((x, y) => N(y) - N(x) || y - x);
+      const order = pairOpened ? byNum : (a.okeyPartners && a.okeyPartners.length ? a.okeyPartners : []).concat(Array.from({ length: 52 }, (_, i) => 51 - i));
       for (const k of order) {
-        if (have >= a.pairTarget || !jokers.length) break;
+        if ((!pairOpened && have >= a.pairTarget) || !jokers.length) break;
         const l = pool.get(k);
         if (l && l.length === 1) { groups.push([l.shift().id, jokers.shift().id]); kinds.push('cift'); have++; }
       }

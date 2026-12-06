@@ -369,6 +369,27 @@ t('okey: okeysiz de açabiliyorsam okeyi elde tut der, ıstakada okey ayrı duru
   const jid = st.hand.find(t => t.joker).id;
   lay.groups.slice(1).forEach(g => assert.ok(!g.includes(jid), 'okey bir pere girmemeli'));
 });
+t('okey: çift açtıktan sonra yerden okey alınca en büyük tek taşla çift olur', () => {
+  const st = state('M3 S7 K12 Y2 J M8', { openStates: { 0: 'same' }, tableSets: [] });
+  const j = st.hand.find(x => x.joker);
+  st.takenBy = { 0: [{ id: j.id, joker: false, color: 1, num: 1 }] };
+  const a = E.advise(st);
+  assert.ok(a.okeyTaken && !a.keepOkey && a.okeyNote.text.includes('yerden'));
+  const nm = new Map(st.hand.map(x => [x.id, x.joker ? 'J' : 'SKMY'[x.color] + x.num]));
+  const L = E.rackLayout(st, a);
+  assert.deepStrictEqual(L.groups.map(g => g.map(i => nm.get(i))), [['K12', 'J']]);
+  const P = E.layPlan(st, a);
+  assert.ok(P.kind === 'cift' && P.groups.some(g => g.includes(j.id)), JSON.stringify(P));
+});
+t('okey: seri açtıktan sonra yerden okey alınca saklanmaz, seriye girer', () => {
+  const st = state('K5 K6 M9 S2 Y11 J S13', { openStates: { 0: 'normal' }, tableSets: [] });
+  const j = st.hand.find(x => x.joker);
+  st.takenBy = { 0: [{ id: j.id, joker: false, color: 1, num: 1 }] };
+  const a = E.advise(st);
+  assert.ok(a.okeyTaken && !a.keepOkey);
+  const L = E.rackLayout(st, a);
+  assert.ok(!L.kinds.includes('okey') && L.groups.some((g, i) => L.kinds[i] === 'seri' && g.includes(j.id)), L.kinds.join(' '));
+});
 t('okey: son elde okey saklanmaz, perlere katılır', () => {
   // Aynı el, ama ortada 3 taş var ve taşı çektim: sıra bana bir daha gelmeyecek
   const hand = 'K10 K11 K12 K13 M11 M12 M13 S11 S12 S13 J S2 Y5 M1 K3 Y8 S6 M4 Y1 K7 S9 Y9';
