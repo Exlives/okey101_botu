@@ -309,6 +309,17 @@ t('ıstaka düzeni: 101 geçiyorsa yarım per çiftten önce (çiftin taşı yar
   const yg = L.groups.filter((g, i) => L.kinds[i] === 'yarim').map(g => g.map(id => nm.get(id)));
   assert.ok(yg.some(g => g.includes('M4') && g.includes('M5')), JSON.stringify(yg));
 });
+t('ıstaka düzeni: aynı taş bir yarım per grubuna iki kez girmez', () => {
+  const st = state('S1 S2 S3 S7 K7 Y7 S11 S12 S13 Y4 Y5 Y6 K5 K5 Y2 Y2 Y5 J K8 Y11 M9 M10', { currentPlayer: 1, phase: 'TAKE' });
+  const L = E.rackLayout(st, E.advise(st));
+  const key = new Map(st.hand.map(x => [x.id, x.joker ? 'J' : x.color * 13 + x.num]));
+  L.groups.forEach((g, i) => {
+    if (L.kinds[i] !== 'yarim') return;
+    const ks = g.map(id => key.get(id));
+    const sameNum = new Set(g.map(id => st.hand.find(x => x.id === id).num)).size === 1;
+    if (sameNum) assert.strictEqual(new Set(ks).size, ks.length, 'grupta aynı taş iki kez: ' + JSON.stringify(ks));
+  });
+});
 t('ıstaka düzeni: çift açtıysam seri per kurulmaz (Seri diz seçili olsa bile)', () => {
   const st = state('K1 K2 K3 K4 M5 M5 S9 S10 S11 Y7 Y7 M12', { currentPlayer: 1, phase: 'TAKE', openStates: { 0: 'same' } });
   const a = E.advise(st);

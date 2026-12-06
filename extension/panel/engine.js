@@ -1222,6 +1222,8 @@
           let gi = -1, at = -1;
           for (let g = 0; g < groups.length && gi < 0; g++) {
             if (kinds[g] !== 'yarim' || groups[g].length >= 4) continue;
+            // Aynı taş bir gruba iki kez girmez (kırmızı 5 · sarı 5 · kırmızı 5 olmaz)
+            if (groups[g].some(id => keyById.get(id) === k)) continue;
             const idx = groups[g].findIndex(id => linkLive(k, keyById.get(id)));
             if (idx >= 0) { gi = g; at = idx; }
           }
