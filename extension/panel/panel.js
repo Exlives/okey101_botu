@@ -520,6 +520,20 @@
     box.title = 'Maç bittiğinde 1. ve 2. olma ihtimalin (tahmini). ' + r.played + '/' + r.total + ' el oynandı. Puanlar: ' + pts +
       '. Düşük puan iyidir; süren el için kazanma tahminin kullanılır.';
   }
+  // Kazanma kartı: kapalıyken başlıkta özet (bu el % · maç sonu 1. %), açıkken ayrıntı
+  function renderWinCard() {
+    const card = $('winCard'), sum = $('winSum');
+    const hasWin = !$('winBox').hidden, hasRank = !$('rankBox').hidden;
+    card.hidden = !hasWin && !hasRank;
+    const b = (txt, cls) => { const e = document.createElement('b'); e.textContent = txt; e.className = cls; return e; };
+    sum.replaceChildren();
+    if (hasWin) sum.append('bu el ', b($('winVal').textContent, $('winBox').classList.contains('hi') ? 'hi' : $('winBox').classList.contains('mid') ? 'mid' : 'lo'));
+    if (hasWin && hasRank) sum.append(' · ');
+    if (hasRank) sum.append('maç 1. ', b($('rank1').textContent, $('rank1').className));
+    if (hasRank && !$('rank2Item').hidden) sum.append(' 2. ', b($('rank2').textContent, $('rank2').className));
+  }
+  chrome.storage.local.get('winCardOpen').then(({ winCardOpen: v }) => { $('winCard').open = v === true; });
+  $('winCard').addEventListener('toggle', () => { chrome.storage.local.set({ winCardOpen: $('winCard').open }); });
   chrome.runtime.onMessage.addListener(m => {
     if (!m || m.type !== 'scores' || !m.scores) return;
     lastScores = m.scores;
@@ -563,6 +577,7 @@
     const advice = renderAdvice(st);
     renderWin(advice);
     renderRank(st, advice);
+    renderWinCard();
     sendOverlay(st, advice);
     maybeAutoArrange(st);
     renderMelds(st, advice);
