@@ -78,13 +78,14 @@
 
     // Okeyi saklama
     const okb = $('okeyBox');
-    if (a.okeyNote) {
+    const okeyFirst = okeyLayFirst(st, a);
+    if (a.okeyNote || okeyFirst) {
       okb.hidden = false;
-      okb.className = 'risk okeynote' + (a.okeyNote.kind === 'need' ? ' need' : '');
+      okb.className = 'alert okeynote ' + (okeyFirst ? 'bad' : 'warn') + (okeyFirst || a.okeyNote.kind === 'need' ? ' need' : '');
       const b = document.createElement('b');
       b.textContent = 'Okey:';
       const t = document.createElement('span');
-      t.textContent = a.okeyNote.text;
+      t.textContent = okeyFirst ? 'Son el! Okey elinde kalmasın: önce okeyli peri yere indir (Enter / Aç ve işle), sonra at. O zamana kadar Space taş atmaz.' : a.okeyNote.text;
       okb.replaceChildren(b, t);
     } else okb.hidden = true;
     const phb = $('pairHoldBox');
@@ -613,8 +614,9 @@
     let lay = null;
     if (myTurn && !taking) { try { lay = enterLay(st, a); } catch (e) { lay = null; } }
     const finishing = myTurn && !taking && a.finish && a.finish.canFinishNow;
+    const okeyFirst = okeyLayFirst(st, a);
     $('adviceKicker').textContent = !myTurn ? 'Önizleme — sıra sende değil'
-      : taking ? 'Önce çek' : finishing ? 'Bitir' : lay ? (a.opened ? 'İşle, sonra at' : 'Aç, sonra at') : 'Şimdi at';
+      : taking ? 'Önce çek' : finishing ? 'Bitir' : okeyFirst ? 'Son el — önce okeyli peri indir' : lay ? (a.opened ? 'İşle, sonra at' : 'Aç, sonra at') : 'Şimdi at';
     $('adviceKicker').classList.toggle('dim', !myTurn);
     // Adımlar
     const st2 = !myTurn || taking ? '' : lay ? 'now' : a.opened ? 'done' : canOpen ? 'now' : 'skip';
@@ -670,7 +672,8 @@
     eb.hidden = !(lay && canLayNow(a));
     eb.firstChild.textContent = a.opened ? (lay && lay.sets && lay.sets.length ? 'Aç ve işle ' : 'İşle ') : 'Aç ve işle ';
     sp.firstChild.textContent = taking ? (a.take && a.take.take ? 'Yerden al ' : 'Ortadan çek ') : 'At ';
-    sp.disabled = !taking && !(best && (!best.danger || best.finishLast));
+    sp.disabled = !taking && (okeyFirst || !(best && (!best.danger || best.finishLast)));
+    sp.title = okeyFirst ? 'Son el: önce okeyli peri yere indir (Enter), sonra at' : 'Oyunda Space ile aynı: önerilen yerden çeker ya da önerilen taşı atar';
     eb.classList.toggle('pri', !eb.hidden);
     sp.classList.toggle('pri', eb.hidden);
   }
@@ -916,7 +919,7 @@
     // Bitebiliyorsam ve perler henüz açılmadıysa Space ile atma: önce Aç / İşle
     try { marks.lay = enterLay(st, a); } catch (e) { marks.lay = null; }
     marks.pairs = layPairIds(st, a);
-    marks.holdDiscard = !!(a.finish && a.finish.canFinishNow && (st.hand || []).filter(Boolean).length > 1);
+    marks.holdDiscard = !!(a.finish && a.finish.canFinishNow && (st.hand || []).filter(Boolean).length > 1) || okeyLayFirst(st, a);
     // Sıra bende ve çekme aşamasındaysam: yerden mi alayım ortadan mı çekeyim
     if (a.isMyTurn && a.phase === 'TAKE') marks.take = a.take && a.take.take ? 'discard' : 'bank';
     return marks;
@@ -967,6 +970,19 @@
     return [].concat(...groups.filter(isPair));
   }
   // Enter ile Aç / İşle: panel o an Aç ya da İşle butonu gösterecekse isteği oyuna önceden gönder
+  // Son el ve okey elimde: okey bir pere girip masaya inebiliyorsa (Aç / İşle) önce o yapılsın,
+  // Space ile taş atılmasın — unutup okeyi elde bırakırsam ceza yazar
+  function okeyLayFirst(st, a) {
+    if (!a || !a.isMyTurn || a.phase === 'TAKE' || !(a.endNear || a.lastTurn)) return false;
+    if (a.finish && a.finish.canFinishNow) return false;
+    const js = (st.hand || []).filter(t => t && t.joker).map(t => t.id);
+    if (!js.length) return false;
+    let lay = null;
+    try { lay = enterLay(st, a); } catch (e) { lay = null; }
+    if (!lay) return false;
+    const inSets = new Set([].concat(...(lay.sets || [])));
+    return js.some(id => inSets.has(id)) || (a.layable || []).some(d => d.tile && d.tile.joker);
+  }
   function enterLay(st, a) {
     if (!a || !canLayNow(a)) return null;
     const pairsOk = a.mode !== 'seri' && a.current.pairs >= a.pairTarget;
