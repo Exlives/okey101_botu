@@ -1068,13 +1068,21 @@
     arrangeAuto = auto;
     ARRANGE_BTNS.forEach(b => { $(b).disabled = true; });
     msg.textContent = auto ? 'Yeniden diziliyor…' : 'Düzenleniyor…';
-    // Hiç grup yoksa (ör. çift açtım, elde çift kalmadı) oyun hiçbir şey dizmiyordu: boştaki taşları
-    // renk ve sayıya göre sıralı, tek tek gönder ki ıstaka yine düzenlensin
+    // Hiç grup yoksa (ör. çift açtım, elde çift kalmadı) oyun hiçbir şey dizmiyordu. Taşları tek tek
+    // göndermek de ıstakaya aralıklı dağıtıyordu: aynı renkteki taşlar bir arada, sayıya göre sıralı
+    // tek grup olsun (renkler arasında bir boşluk kalır)
     let send = lay.groups;
     if (!send.length && lay.rest.length) {
       const byId = new Map((st.hand || []).filter(Boolean).map(t => [t.id, t]));
-      const ord = t => (t.joker ? -1 : t.color * 13 + t.num);
-      send = lay.rest.slice().sort((x, y) => ord(byId.get(x) || {}) - ord(byId.get(y) || {})).map(id => [id]);
+      const buckets = new Map();
+      for (const id of lay.rest) {
+        const t = byId.get(id);
+        const c = !t || t.joker ? 4 : t.color;
+        if (!buckets.has(c)) buckets.set(c, []);
+        buckets.get(c).push(id);
+      }
+      const num = id => { const t = byId.get(id); return t && !t.joker ? t.num : 99; };
+      send = [...buckets.keys()].sort((x, y) => x - y).map(c => buckets.get(c).sort((x, y) => num(x) - num(y)));
     }
     chrome.tabs.sendMessage(st.tabId, { type: 'arrange', groups: send }).catch(() => {});
     clearTimeout(arrangeWait);
