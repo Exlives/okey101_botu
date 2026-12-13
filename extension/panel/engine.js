@@ -962,7 +962,9 @@
     // Istakadaki boş taşlar: ıstaka dizilince sağ alta düşen taşlar (perde, çiftte, yarım perde
     // olmayanlar). Atma önerisi önce bunlardan seçilsin ki ıstakada gördüğünle aynı olsun
     // (ör. kırmızı 2'ler çift olduğu için mavi 2 boşta; mavi 7-8 ise yarım per).
-    if (!opened && !res.lastTurn) {
+    // Açtıktan sonra da (seri): ıstakada seri perde görünen taş, okey başka yere kayınca puan
+    // düşmese bile (ör. sarı 7-8-9-okey-11 + kırmızı 6-7 → sarı 7-8-9 + kırmızı 6-7-okey) atılmasın.
+    if (!res.lastTurn && (!opened || mode !== 'cift')) {
       try {
         const lay = rackLayout(st, {
           preferPairs: res.preferPairs, okeyPartners: res.okeyPartners, pairTarget, mode, opened, keepOkey: keepEarly ? 'seri' : undefined, forLay: true,
@@ -970,10 +972,17 @@
         });
         if (lay) {
           const restIds = new Set(lay.rest);
+          const seriIds = new Set([].concat(...lay.groups.filter((g, i) => lay.kinds[i] === 'seri')));
+          const inSeri = k => hand.some(t => !t.joker && keyOf(t, okey) === k) && hand.every(t => t.joker || keyOf(t, okey) !== k || seriIds.has(t.id));
           const restByKey = new Map(); // anahtar -> boştaki kopya
           for (const t of hand) if (restIds.has(t.id) && !t.joker) { const k = keyOf(t, okey); if (!restByKey.has(k)) restByKey.set(k, t); }
           for (const c of candidates) {
-            const rt = restByKey.get(c.key);
+            const rt = opened ? null : restByKey.get(c.key);
+            if (!rt && !c.inMeld && !c.danger && inSeri(c.key)) {
+              c.score -= 300; c.inMeld = true; c.breaksSeri = true; c.useless = false;
+              continue;
+            }
+            if (opened) continue;
             if (rt) {
               c.tile = rt; // aynı taştan iki tane varsa "AT" boştaki kopyanın üstüne
               if (!c.danger) {

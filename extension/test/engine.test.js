@@ -479,6 +479,15 @@ t('perin ucundaki taşla yarım per kuran boş taş, işe yaramayanlar bitmeden 
   assert.ok(y && y.meldLink && !y.useless);
   assert.ok(!a.uselessTiles.some(t => t.color === 3 && t.num === 13));
 });
+t('ıstakada seri perde görünen taş, okey başka pere kayınca puan düşmese de atılmaz', () => {
+  // 2026-12-13 ekran görüntüsü: sarı 7-8-9-okey-11 perindeki sarı 11'i atmamı istedi
+  const st = state('Y7 Y8 Y9 J Y11 K6 K7 S2 K2', { openStates: { 0: 'normal' }, tableSets: [{ tiles: T('Y4 Y5 Y3') }] });
+  const a = E.advise(st);
+  const nm = d => 'SKMY'[d.tile.color] + d.tile.num;
+  assert.notStrictEqual(nm(a.discards[0]), 'Y11', a.discards.slice(0, 4).map(nm).join(' '));
+  const y = a.discards.find(d => nm(d) === 'Y11');
+  assert.ok(!y || y.inMeld);
+});
 t('okey: seri açtıktan sonra yerden okey alınca saklanmaz, seriye girer', () => {
   const st = state('K5 K6 M9 S2 Y11 J S13', { openStates: { 0: 'normal' }, tableSets: [] });
   const j = st.hand.find(x => x.joker);
