@@ -1282,7 +1282,11 @@
       // Okeyin eşi önerilen atılacak taş olmasın (başka tek taş varsa): kart "at" derken o taş çiftte durmasın
       const d0 = okeyPair && a.discards && a.discards[0] && a.discards[0].tile;
       const dk = d0 && !d0.joker && d0.num ? K(d0.color, d0.num) : null;
-      const order2 = dk == null ? order : order.filter(k => k !== dk).concat([dk]);
+      let order2 = dk == null ? order : order.filter(k => k !== dk).concat([dk]);
+      // Yerden aldığım taş o el açılmalı: okeyin eşi önce o olsun (yoksa okey başka taşla çift olur,
+      // yerden alınan taş elde kalır ve bitiş kaçar)
+      const takenKeys = hand.filter(t => takenIds.has(t.id) && !t.joker).map(t => K(t.color, t.num));
+      if (takenKeys.length) order2 = takenKeys.concat(order2.filter(k => !takenKeys.includes(k)));
       for (const k of order2) {
         if ((!okeyPair && have >= a.pairTarget) || !jokers.length) break;
         const l = pool.get(k);
@@ -1457,6 +1461,20 @@
     const takenNow = ((st.takenBy && st.mySeat != null && st.takenBy[st.mySeat]) || []).filter(t => t && hand.some(h => h.id === t.id));
     const missing = () => takenNow.some(t => !groups.some(g => g.includes(t.id)));
     if (keepOkey && missing()) { keepOkey = undefined; groups = pick(hand); }
+    // Okeyi saklayınca dizilen perler 101'e yetmiyorsa (okeysiz hesap başka dizilimle yetiyordu)
+    // okeyi saklamaktan vazgeç, onunla aç
+    if (keepOkey && !a.opened && kind === 'seri') {
+      const byId = new Map(hand.map(t => [t.id, t]));
+      const pts = gs => gs.reduce((sum, g) => {
+        const ts = g.map(id => byId.get(id));
+        const kn = ts.map((t, i) => ({ t, i })).filter(x => x.t && !x.t.joker);
+        if (!kn.length) return sum;
+        if (kn.every(x => x.t.num === kn[0].t.num) && (kn.length < 2 || kn[1].t.color !== kn[0].t.color)) return sum + kn[0].t.num * ts.length;
+        const st0 = kn[0].t.num - kn[0].i;
+        return sum + ts.reduce((q, _, i) => q + st0 + i, 0);
+      }, 0);
+      if (pts(groups) < a.target) { keepOkey = undefined; groups = pick(hand); }
+    }
     // Yerden aldığım taş hâlâ dışarıdaysa atılacak taşı ayırıp yeniden diz (başka bir perle açılabilir)
     const d0 = a.discards && a.discards[0] && a.discards[0].tile;
     if (missing() && d0 && !takenNow.some(t => t.id === d0.id)) {
@@ -1476,7 +1494,15 @@
     const restKeys = rest.map(t => t.color * 13 + t.num);
     const restWorks = rest.length > 0 && new Set(restKeys).size === rest.length && rest.every(t => !t.joker && fitKeys.has(t.color * 13 + t.num));
     if (groups.length && (restWorks || groups.reduce((n, g) => n + g.length, 0) >= hand.length)) {
-      const d = a.discards && a.discards[0] ? a.discards[0].tile.id : null;
+      let d = a.discards && a.discards[0] ? a.discards[0].tile.id : null;
+      // Dışarıda bırakılacak taş yerden aldığım taş olamaz (o el açılmalı): bitişteki son taşı,
+      // yoksa okeyi, yoksa yerden alınmamış başka bir taşı ayır
+      if (d != null && takenNow.some(t => t.id === d)) {
+        const fl = a.finish && a.finish.lastTileId;
+        const j = hand.find(t => t.joker);
+        const other = hand.find(t => !t.joker && !takenNow.some(x => x.id === t.id));
+        d = fl != null && !takenNow.some(t => t.id === fl) ? fl : j ? j.id : other ? other.id : d;
+      }
       groups = d == null ? [] : pick(hand.filter(t => t.id !== d));
     }
     return { kind, groups };

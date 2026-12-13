@@ -488,6 +488,30 @@ t('ıstakada seri perde görünen taş, okey başka pere kayınca puan düşmese
   const y = a.discards.find(d => nm(d) === 'Y11');
   assert.ok(!y || y.inMeld);
 });
+t('çift açtım, yerden taş aldım: okey yerden alınan taşla çift olur, o taş elde kalmaz', () => {
+  // 6000 el simülasyonu: kırmızı 9 · okey · okey + yerden mavi 5 → okey kırmızı 9 ile eşleşiyordu
+  const st = state('K9 J J M5', { openStates: { 0: 'same' }, tableSets: [{ tiles: T('K6 K7 K8') }] });
+  const m5 = st.hand.find(t => t.num === 5);
+  st.takenBy = { 0: [m5] };
+  const a = E.advise(st);
+  const P = E.layPlan(st, a);
+  const g = P.groups.find(x => x.includes(m5.id));
+  assert.ok(g && g.length === 2 && g.some(id => st.hand.find(t => t.id === id).joker), JSON.stringify(P));
+});
+t('okeyi saklayınca perler 101 altında kalıyorsa okeyle açar', () => {
+  // 6000 el simülasyonu: 2 okeyle 126 puan, birini saklayınca dizilen perler 99 puan ediyordu
+  const st = state('S5 M9 K11 K2 K5 J S3 Y13 S8 M2 Y1 M7 M8 M11 J S4 K10 M8 M12 S4 K9 K11', { okey: { color: 0, num: 12 } });
+  const a = E.advise(st);
+  const P = E.layPlan(st, a);
+  const byId = new Map(st.hand.map(t => [t.id, t]));
+  const pts = P.groups.reduce((s, g) => {
+    const ts = g.map(id => byId.get(id)); const kn = ts.map((t, i) => ({ t, i })).filter(x => !x.t.joker);
+    if (kn.every(x => x.t.num === kn[0].t.num) && kn.length > 1 && kn[1].t.color !== kn[0].t.color) return s + kn[0].t.num * ts.length;
+    const s0 = kn[0].t.num - kn[0].i; return s + ts.reduce((q, _, i) => q + s0 + i, 0);
+  }, 0);
+  assert.strictEqual(P.kind, 'seri');
+  assert.ok(pts >= 101, pts + ' ' + JSON.stringify(P.groups));
+});
 t('okey: seri açtıktan sonra yerden okey alınca saklanmaz, seriye girer', () => {
   const st = state('K5 K6 M9 S2 Y11 J S13', { openStates: { 0: 'normal' }, tableSets: [] });
   const j = st.hand.find(x => x.joker);
